@@ -579,7 +579,26 @@
   .vup-tabela th,.vup-tabela td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:right;}
   .vup-tabela th:first-child,.vup-tabela td:first-child{text-align:left;}
   .vup-aviso{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;}
-  @media (max-width:640px){ .vup-linha{grid-template-columns:1fr;} }
+  .vup-modos{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .vup-modo{position:relative;display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;border:2px solid var(--border);border-radius:14px;background:var(--surface);cursor:pointer;font:inherit;color:var(--text);transition:transform .15s,border-color .15s,box-shadow .15s;}
+  .vup-modo:hover{transform:translateY(-2px);border-color:#93b4f5;}
+  .vup-modo .ic{font-size:26px;line-height:1;}
+  .vup-modo strong{display:block;font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;}
+  .vup-modo small{display:block;font-size:12px;color:var(--muted);margin-top:2px;}
+  .vup-modo.ativo{border-color:var(--accent);background:linear-gradient(135deg,#eef4ff,#fff);box-shadow:0 6px 18px rgba(37,99,235,.18);}
+  .vup-modo.ativo::after{content:'✓';position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;animation:vupPop .25s ease;}
+  .vup-dias{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
+  .vup-dia{display:flex;flex-direction:column;align-items:center;min-width:78px;padding:8px 12px;border:2px solid var(--border);border-radius:12px;background:var(--surface);cursor:pointer;font:inherit;color:var(--text);transition:transform .15s,border-color .15s;}
+  .vup-dia:hover{transform:translateY(-2px);border-color:#93b4f5;}
+  .vup-dia b{font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;}
+  .vup-dia span{font-size:11px;color:var(--muted);}
+  .vup-dia.ativo{border-color:var(--accent);background:var(--accent);color:#fff;animation:vupPop .25s ease;}
+  .vup-dia.ativo span{color:rgba(255,255,255,.85);}
+  .vup-dia.outro{position:relative;overflow:hidden;}
+  .vup-dia.outro input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+  .vup-destino{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--green-bg);color:#065f46;font-size:14px;font-weight:600;}
+  @keyframes vupPop{0%{transform:scale(.8);}60%{transform:scale(1.08);}100%{transform:scale(1);}}
+  @media (max-width:640px){ .vup-linha{grid-template-columns:1fr;} .vup-modos{grid-template-columns:1fr;} }
   .vend-acoes input[type=search]{flex:1;min-width:180px;border:1px solid var(--border);border-radius:10px;padding:9px 12px;font:inherit;background:var(--surface);}
   .vend-avulsos{margin-bottom:14px;}
   .vend-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start;}
@@ -1815,7 +1834,7 @@
       <h2>📥 Importar pedidos do UpSeller</h2>
       <button type="button" class="modal-close-x" data-fechar="overlayVendUpseller" aria-label="Fechar">✕</button>
     </div>
-    <p class="field-hint" style="margin:0 0 12px;">No UpSeller: <strong>Pedidos → Exportar</strong>. Solte aqui o arquivo (.xlsx ou .csv). Cada pedido entra no dia em que foi pago, com o preço em que vendeu de verdade. Pedido já importado não conta duas vezes.</p>
+    <p class="field-hint" style="margin:0 0 12px;">No UpSeller: <strong>Pedidos → Exportar</strong>. Solte aqui o arquivo (.xlsx ou .csv). Você escolhe o dia em que os pedidos entram, com o preço em que venderam de verdade. Pedido já importado não conta duas vezes.</p>
     <label class="vup-arquivo">
       <input type="file" id="vupArquivo" accept=".xlsx,.xls,.csv">
       <span id="vupArquivoTxt">📂 Escolher ou soltar o arquivo exportado</span>
@@ -8197,13 +8216,29 @@ function htmlImportUp(){
       <p class="field-hint" style="margin-top:8px;">Lucro calculado com: ${usadas.join(' e ')}. Mesmos custos da calculadora (produto, embalagem, custo fixo, imposto e gerenciamento).</p>
     </div>` : (!pend ? `<p class="forn-hist-vazio">Nenhum pedido novo para lançar nesse arquivo. ✅</p>` : '')}`;
 }
-// Em que dia os pedidos entram: o do pagamento de cada um, ou todos num dia só.
+// Em que dia os pedidos entram: todos num dia só (cartões de dia) ou o do
+// pagamento de cada um. Botões com data-vup-modo / data-vup-dia; o "Outro dia"
+// é um input date invisível por cima do cartão.
 function htmlDiaEscolhaUp(){
   const modo = impUp.modoDia;
+  const hoje = hojeLocal();
+  const atalhos = [somarDias(hoje, -2), somarDias(hoje, -1), hoje];
+  const nomes = ['Anteontem', 'Ontem', 'Hoje'];
+  const ddmm = d => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const outro = modo === 'fixo' && !atalhos.includes(impUp.diaFixo);
+  const destino = modo === 'fixo'
+    ? `🎯 Todos os pedidos vão cair em <strong>${escapeHtml(rotuloDia(impUp.diaFixo))}${rotuloDia(impUp.diaFixo).includes('/') ? '' : ', ' + ddmm(impUp.diaFixo)}</strong>`
+    : `🗓️ Cada pedido vai cair no dia em que foi pago`;
   return `<div class="vup-bloco"><h3>📅 Em que dia lançar?</h3>
-    <label class="forn-check"><input type="radio" name="vupModoDia" value="fixo"${modo === 'fixo' ? ' checked' : ''}> <span>Todos no dia
-      <input type="date" id="vupDiaFixo" value="${impUp.diaFixo}" style="margin-left:6px;"> <small>(${escapeHtml(rotuloDia(impUp.diaFixo))})</small></span></label>
-    <label class="forn-check"><input type="radio" name="vupModoDia" value="pagamento"${modo === 'pagamento' ? ' checked' : ''}> <span>Cada pedido no dia em que foi pago</span></label>
+    <div class="vup-modos">
+      <button type="button" class="vup-modo${modo === 'fixo' ? ' ativo' : ''}" data-vup-modo="fixo"><span class="ic">📦</span><span><strong>Todos num dia só</strong><small>Ideal para o dia do envio</small></span></button>
+      <button type="button" class="vup-modo${modo === 'pagamento' ? ' ativo' : ''}" data-vup-modo="pagamento"><span class="ic">💳</span><span><strong>No dia do pagamento</strong><small>Cada pedido no seu dia</small></span></button>
+    </div>
+    ${modo === 'fixo' ? `<div class="vup-dias">
+      ${atalhos.map((d, i) => `<button type="button" class="vup-dia${impUp.diaFixo === d ? ' ativo' : ''}" data-vup-dia="${d}"><b>${nomes[i]}</b><span>${ddmm(d)}</span></button>`).join('')}
+      <label class="vup-dia outro${outro ? ' ativo' : ''}"><b>📆 ${outro ? ddmm(impUp.diaFixo) : 'Outro dia'}</b><span>${outro ? escapeHtml(rotuloDia(impUp.diaFixo)) : 'escolher'}</span><input type="date" id="vupDiaFixo" value="${impUp.diaFixo}" aria-label="Escolher outro dia"></label>
+    </div>` : ''}
+    <div class="vup-destino">${destino}</div>
   </div>`;
 }
 // Importações já feitas, da mais nova para a mais antiga, com o "Desfazer".
@@ -8307,6 +8342,15 @@ document.getElementById('vupArquivo').addEventListener('change', e => carregarAr
   ['dragenter', 'dragover'].forEach(ev => area.addEventListener(ev, () => area.classList.add('arrastando')));
   ['dragleave', 'drop'].forEach(ev => area.addEventListener(ev, () => area.classList.remove('arrastando')));
 })();
+document.getElementById('vupDiaEscolha').addEventListener('click', e => {
+  if(!impUp) return;
+  const m = e.target.closest('[data-vup-modo]');
+  const d = e.target.closest('[data-vup-dia]');
+  if(m) impUp.modoDia = m.dataset.vupModo;
+  else if(d){ impUp.diaFixo = d.dataset.vupDia; impUp.modoDia = 'fixo'; }
+  else return;
+  renderImportUp();
+});
 document.getElementById('vupDiaEscolha').addEventListener('change', e => {
   const t = e.target;
   if(!impUp) return;
