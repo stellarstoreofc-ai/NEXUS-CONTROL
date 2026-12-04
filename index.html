@@ -890,8 +890,12 @@
   .forn-calc-origem[hidden]{display:none;}
   .forn-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;color:var(--muted);cursor:pointer;margin-bottom:14px;}
   .forn-check input{margin-top:2px;}
-  .forn-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:14px 20px;border-radius:14px;font-weight:800;box-shadow:0 10px 30px rgba(15,34,84,.35);opacity:0;transition:opacity .25s,transform .25s;z-index:200;max-width:calc(100% - 32px);text-align:center;pointer-events:none;}
-  .forn-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .forn-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:14px 20px;border-radius:14px;font-weight:800;box-shadow:0 10px 30px rgba(15,34,84,.35);opacity:0;transition:opacity .25s,transform .25s;z-index:200;max-width:calc(100% - 32px);text-align:center;pointer-events:none;overflow:hidden;cursor:pointer;display:flex;gap:12px;align-items:center;line-height:1.4;}
+  .forn-toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto;}
+  .forn-toast-x{opacity:.7;font-size:13px;}
+  .forn-toast-barra{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#60a5fa;transform-origin:left;animation:toastBarra linear forwards;}
+  .forn-toast:hover .forn-toast-barra{animation-play-state:paused;}
+  @keyframes toastBarra{from{transform:scaleX(1);}to{transform:scaleX(0);}}
   .forn-confete{position:fixed;top:-20px;font-size:22px;z-index:199;pointer-events:none;animation:fornCai linear forwards;}
   @keyframes fornCai{to{transform:translateY(105vh) rotate(540deg);opacity:.2;}}
   .modal .forn-foto-wrap{display:flex;align-items:center;gap:12px;}
@@ -5777,11 +5781,20 @@ function animarTotalDia(){
 }
 
 function mostrarToastForn(texto, comemorar = false){
+  // Fica mais tempo quanto maior o texto (2,8 s a 12 s), para enquanto o
+  // mouse está em cima e some antes se tocar nele.
   const t = document.getElementById('fornToast');
-  t.textContent = texto;
+  const ms = Math.min(12000, Math.max(2800, String(texto).length * 75));
+  t.innerHTML = `<span>${escapeHtml(texto)}</span><span class="forn-toast-x" aria-hidden="true">✕</span><i class="forn-toast-barra" style="animation-duration:${ms}ms"></i>`;
+  t.classList.remove('show'); void t.offsetWidth;
   t.classList.add('show');
   clearTimeout(mostrarToastForn.timer);
-  mostrarToastForn.timer = setTimeout(() => t.classList.remove('show'), 2800);
+  const fechar = () => t.classList.remove('show');
+  const agendar = () => { clearTimeout(mostrarToastForn.timer); mostrarToastForn.timer = setTimeout(fechar, ms); };
+  t.onclick = () => { clearTimeout(mostrarToastForn.timer); fechar(); };
+  t.onmouseenter = () => clearTimeout(mostrarToastForn.timer);
+  t.onmouseleave = agendar;
+  agendar();
   if(comemorar){
     const emojis = ['🎉', '✨', '💸', '🥳', '⭐'];
     for(let i = 0; i < 24; i++){
