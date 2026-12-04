@@ -733,6 +733,27 @@
   .forn-aviso{background:var(--amber-bg);border:1px solid #fcd34d;border-radius:var(--radius);padding:18px 20px;line-height:1.5;}
   .forn-aviso h3{font-size:16px;margin-bottom:8px;}
   .forn-aviso code{display:block;background:#fff;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:10px 0;font-size:12.5px;white-space:pre-wrap;word-break:break-all;}
+  .nota-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:14px;}
+  .nota-card h3{margin:0 0 4px;font-family:'Plus Jakarta Sans',sans-serif;}
+  .nota-empresa{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px;}
+  .nota-empresa label,.nota-alvo label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px;}
+  .nota-card input{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:10px;font:inherit;background:var(--surface);color:var(--text);box-sizing:border-box;}
+  .nota-linhas{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
+  .nota-linha{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1fr) 34px;gap:8px;align-items:end;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--bg);}
+  .nota-linha small{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:3px;}
+  .nota-linha .tot{font-weight:800;padding:9px 0;white-space:nowrap;}
+  .nota-linha .tirar{border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted);padding:8px 0;}
+  .nota-add{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .nota-total{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--navy);color:#fff;}
+  .nota-total span{font-size:13px;opacity:.8;display:block;}
+  .nota-total strong{font-size:26px;font-family:'Plus Jakarta Sans',sans-serif;}
+  .nota-taxa{display:grid;grid-template-columns:auto 90px 1fr;gap:10px;align-items:center;margin-top:14px;}
+  .nota-taxa label{font-size:13px;font-weight:700;}
+  .nota-total b{font-weight:800;}
+  .nota-alvo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:10px;}
+  .nota-alvo-res{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--green-bg);color:#065f46;font-weight:600;}
+  .nota-texto{width:100%;min-height:170px;font-family:ui-monospace,Consolas,monospace;font-size:13px;padding:10px;border:1px solid var(--border);border-radius:10px;box-sizing:border-box;background:var(--bg);color:var(--text);resize:vertical;}
+  @media (max-width:720px){ .nota-linha{grid-template-columns:1fr 1fr 34px;} .nota-linha > div:first-child{grid-column:1 / 3;} .nota-empresa{grid-template-columns:1fr;} }
   .forn-abas{margin-bottom:14px;display:inline-flex;flex-wrap:nowrap;}
   @media (max-width:480px){ .forn-abas{display:flex;width:100%;} .forn-abas .tab{flex:1;padding:8px 6px;font-size:13px;white-space:nowrap;} .forn-abas .aba-extra{display:none;} }
   .forn-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px;}
@@ -1456,8 +1477,10 @@
         <div class="tabs forn-abas" id="fornAbas">
           <button type="button" class="tab active" data-aba="fechamento">💰 Fechamento<span class="aba-extra"> e pagamentos</span></button>
           <button type="button" class="tab" data-aba="pedidos">📦 Fazer pedido</button>
+          <button type="button" class="tab" data-aba="nota">🧾 Nota</button>
         </div>
         <div id="pedConteudo" hidden></div>
+        <div id="notaConteudo" hidden></div>
         <div id="fornConteudo"></div>
       </section>
 
@@ -5786,7 +5809,9 @@ function renderFornAba(){
   document.querySelectorAll('#fornAbas .tab').forEach(t => t.classList.toggle('active', t.dataset.aba === fornAba));
   document.getElementById('pedConteudo').hidden = fornAba !== 'pedidos';
   document.getElementById('fornConteudo').hidden = fornAba !== 'fechamento';
+  document.getElementById('notaConteudo').hidden = fornAba !== 'nota';
   if(fornAba === 'pedidos') renderPedidos();
+  else if(fornAba === 'nota') renderNota();
   else renderFornecedores();
 }
 function abrirAbaForn(aba){
@@ -8542,6 +8567,196 @@ document.getElementById('btnVupLancar').addEventListener('click', () => {
   impUp = null;
   renderVendas();
   mostrarToastForn(lancados ? `📥 ${lancados} ${lancados === 1 ? 'pedido lançado' : 'pedidos lançados'} · lucro ${fmt(r2f(lucroTotal))}` : '📥 Escolhas salvas.', lancados > 0);
+});
+
+// ---------- Aba Nota: calcular o valor da nota do fornecedor ----------
+// Fica no próprio fornecedor: f.nota = { empresa, cnpj, alvo, itens: [{ id,
+// nome, ncm, preco, pares }] }. "Dividir" acha os pares para chegar perto de
+// um valor de nota, mantendo a proporção dos pares já digitados.
+function notaDoForn(f){
+  if(!f.nota){
+    const outra = fornecedores.find(x => x.nota && (x.nota.empresa || x.nota.cnpj));
+    f.nota = { empresa: outra ? outra.nota.empresa : '', cnpj: outra ? outra.nota.cnpj : '', alvo: 0, taxa: outra && outra.nota.taxa !== undefined ? outra.nota.taxa : 8, itens: [] };
+  }
+  if(f.nota.taxa === undefined) f.nota.taxa = 8;
+  f.nota.itens = Array.isArray(f.nota.itens) ? f.nota.itens : [];
+  return f.nota;
+}
+function totaisNota(n){
+  const linhas = n.itens.map(i => ({ ...i, total: r2f((+i.preco || 0) * (+i.pares || 0)) }));
+  const valor = r2f(linhas.reduce((s, l) => s + l.total, 0));
+  const taxaValor = r2f(valor * (+n.taxa || 0) / 100);
+  return { linhas, pares: linhas.reduce((s, l) => s + (+l.pares || 0), 0), valor, taxaValor, aPagar: r2f(valor + taxaValor) };
+}
+// Pares para chegar o mais perto possível de "alvo" sem passar. Mantém a
+// proporção dos pares digitados (sem nenhum, divide o valor por igual) e
+// completa com o produto mais caro que ainda cabe.
+function dividirNota(itens, alvo){
+  const val = itens.filter(i => (+i.preco || 0) > 0);
+  if(!val.length || !(alvo > 0)) return null;
+  const somaAtual = val.reduce((s, i) => s + i.preco * (+i.pares || 0), 0);
+  const q = {};
+  val.forEach(i => {
+    q[i.id] = somaAtual > 0 ? Math.floor((+i.pares || 0) * alvo / somaAtual) : Math.floor(alvo / val.length / i.preco);
+  });
+  let resto = r2f(alvo - val.reduce((s, i) => s + i.preco * q[i.id], 0));
+  for(let guarda = 0; guarda < 100000; guarda++){
+    const cabe = val.filter(i => i.preco <= resto + 0.0001).sort((a, b) => b.preco - a.preco);
+    if(!cabe.length) break;
+    q[cabe[0].id]++;
+    resto = r2f(resto - cabe[0].preco);
+  }
+  // Troca 1 par mais barato por 1 mais caro enquanto a diferença couber na
+  // sobra (ex.: sobra R$ 2 → troca um par de R$ 18 por um de R$ 20).
+  for(let guarda = 0; guarda < 1000 && resto > 0.004; guarda++){
+    let melhor = null;
+    val.forEach(a => { if(q[a.id] <= 0) return; val.forEach(b => {
+      const d = r2f(b.preco - a.preco);
+      if(d > 0 && d <= resto + 0.0001 && (!melhor || d > melhor.d)) melhor = { a, b, d };
+    }); });
+    if(!melhor) break;
+    q[melhor.a.id]--; q[melhor.b.id]++;
+    resto = r2f(resto - melhor.d);
+  }
+  return { q, sobra: resto };
+}
+function textoNota(f, n){
+  const t = totaisNota(n);
+  const br = v => fmt(v);
+  return [
+    n.empresa ? `Empresa: ${n.empresa}` : '',
+    n.cnpj ? `CNPJ: ${n.cnpj}` : '',
+    (n.empresa || n.cnpj) ? '' : null,
+    ...t.linhas.filter(l => (+l.pares || 0) > 0).map(l => `${(l.nome || 'Produto').toUpperCase()} de ${br(+l.preco || 0)}${l.ncm ? ` · NCM ${l.ncm}` : ''} · ${l.pares} ${+l.pares === 1 ? 'PAR' : 'PARES'} = ${br(l.total)}`),
+    '',
+    `TOTAL DA NOTA: ${t.pares} ${t.pares === 1 ? 'par' : 'pares'} · ${br(t.valor)}`,
+    ...((+n.taxa || 0) > 0 ? [`Taxa da nota (${String(n.taxa).replace('.', ',')}%): ${br(t.taxaValor)}`, `VALOR FINAL A PAGAR: ${br(t.aPagar)}`] : [])
+  ].filter(x => x !== null).join('\n').replace(/^\n+/, '');
+}
+let notaResultado = null;   // mensagem do último "Dividir", só na sessão
+function renderNota(){
+  const el = document.getElementById('notaConteudo');
+  const f = prepararTelaForn(el);
+  if(!f) return;
+  const n = notaDoForn(f);
+  const t = totaisNota(n);
+  const v = x => escapeHtml(x === undefined || x === null ? '' : String(x));
+  const num = x => (x === '' || x === undefined || x === null) ? '' : String(x).replace('.', ',');
+  el.innerHTML = htmlChipsForn() + `
+    <div class="nota-card">
+      <h3>🧾 Calcular nota · ${escapeHtml(f.nome)}</h3>
+      <p class="field-hint" style="margin:0;">Coloque os produtos, o valor do par e os pares. O total sai sozinho, e o texto embaixo vai pronto para mandar ao fornecedor.</p>
+      <div class="nota-empresa">
+        <div><label>Empresa</label><input data-nota="empresa" value="${v(n.empresa)}" placeholder="Nome da empresa"></div>
+        <div><label>CNPJ</label><input data-nota="cnpj" value="${v(n.cnpj)}" placeholder="00.000.000/0000-00" inputmode="numeric"></div>
+      </div>
+      <div class="nota-linhas">
+        ${t.linhas.map(l => `<div class="nota-linha" data-id="${l.id}">
+          <div><small>Produto</small><input data-campo="nome" value="${v(l.nome)}" placeholder="Ex.: Tênis infantil"></div>
+          <div><small>NCM</small><input data-campo="ncm" value="${v(l.ncm)}" placeholder="6404.19.00" inputmode="decimal"></div>
+          <div><small>R$ por par</small><input data-campo="preco" value="${num(l.preco)}" placeholder="0,00" inputmode="decimal"></div>
+          <div><small>Pares</small><input data-campo="pares" value="${v(l.pares)}" placeholder="0" inputmode="numeric"></div>
+          <div><small>Total</small><div class="tot" data-tot="${l.id}">${fmt(l.total)}</div></div>
+          <button type="button" class="tirar" data-nota-acao="tirar" title="Tirar esta linha" aria-label="Tirar esta linha">✕</button>
+        </div>`).join('')}
+      </div>
+      <div class="nota-add">
+        <button type="button" class="btn btn-outline btn-sm" data-nota-acao="add">＋ Produto</button>
+        ${(f.produtos || []).length ? `<button type="button" class="btn btn-outline btn-sm" data-nota-acao="puxar">⬇️ Puxar produtos de ${escapeHtml(f.nome)}</button>` : ''}
+        ${t.linhas.length ? `<button type="button" class="btn btn-danger-text btn-sm" data-nota-acao="zerar">Zerar os pares</button>` : ''}
+      </div>
+      <div class="nota-taxa"><label>Taxa da nota (%)</label><input data-nota="taxa" value="${num(n.taxa)}" inputmode="decimal" placeholder="8"><span class="field-hint">o que você paga sobre o valor da nota para tirarem a nota</span></div>
+      <div class="nota-total">
+        <div><span>Valor da nota · <b id="notaTotalPares">${t.pares}</b> pares</span><strong id="notaTotalValor" style="font-size:20px;">${fmt(t.valor)}</strong></div>
+        <div><span>Taxa (<b id="notaTaxaPct">${num(+n.taxa || 0)}</b>%)</span><strong id="notaTaxaValor" style="font-size:20px;">${fmt(t.taxaValor)}</strong></div>
+        <div style="text-align:right;"><span>Valor final a pagar</span><strong id="notaAPagar">${fmt(t.aPagar)}</strong></div>
+      </div>
+    </div>
+    <div class="nota-card">
+      <h3>🎯 Tenho um valor de nota para fechar</h3>
+      <p class="field-hint" style="margin:0;">Digite o valor e toque em Dividir: o sistema calcula quantos pares de cada produto pedir. Ele mantém a proporção dos pares que você já colocou (sem pares, divide o valor por igual) e não passa do valor.</p>
+      <div class="nota-alvo">
+        <div><label>Valor da nota (R$)</label><input data-nota="alvo" value="${n.alvo ? num(n.alvo) : ''}" placeholder="Ex.: 2.000,00" inputmode="decimal"></div>
+        <button type="button" class="btn btn-primary" data-nota-acao="dividir">Dividir em pares</button>
+      </div>
+      ${notaResultado ? `<div class="nota-alvo-res">${notaResultado}</div>` : ''}
+    </div>
+    <div class="nota-card">
+      <h3>📋 Texto para o fornecedor</h3>
+      <textarea class="nota-texto" id="notaTexto" readonly>${escapeHtml(textoNota(f, n))}</textarea>
+      <div class="nota-add">
+        <button type="button" class="btn btn-primary btn-sm" data-nota-acao="copiar">📋 Copiar texto</button>
+        ${f.whatsapp ? `<button type="button" class="btn btn-outline btn-sm" data-nota-acao="whats">💬 Mandar no WhatsApp</button>` : ''}
+      </div>
+    </div>`;
+}
+function atualizarTotaisNota(f){
+  const n = notaDoForn(f);
+  const t = totaisNota(n);
+  t.linhas.forEach(l => { const c = document.querySelector(`[data-tot="${l.id}"]`); if(c) c.textContent = fmt(l.total); });
+  document.getElementById('notaTotalValor').textContent = fmt(t.valor);
+  document.getElementById('notaTotalPares').textContent = t.pares;
+  document.getElementById('notaTaxaValor').textContent = fmt(t.taxaValor);
+  document.getElementById('notaTaxaPct').textContent = String(+n.taxa || 0).replace('.', ',');
+  document.getElementById('notaAPagar').textContent = fmt(t.aPagar);
+  document.getElementById('notaTexto').value = textoNota(f, n);
+}
+document.getElementById('notaConteudo').addEventListener('input', e => {
+  const f = fornecedorAtivo();
+  if(!f || !f.nota) return;
+  const t = e.target;
+  const n = f.nota;
+  if(t.dataset.nota === 'empresa' || t.dataset.nota === 'cnpj') n[t.dataset.nota] = t.value;
+  else if(t.dataset.nota === 'alvo') n.alvo = numUp(t.value);
+  else if(t.dataset.nota === 'taxa') n.taxa = Math.max(0, numUp(t.value));
+  else if(t.dataset.campo){
+    const item = n.itens.find(i => i.id === t.closest('.nota-linha').dataset.id);
+    if(!item) return;
+    const c = t.dataset.campo;
+    item[c] = c === 'preco' ? numUp(t.value) : c === 'pares' ? Math.max(0, Math.round(numUp(t.value))) : t.value;
+  } else return;
+  saveFornecedores();
+  atualizarTotaisNota(f);
+});
+document.getElementById('notaConteudo').addEventListener('click', async e => {
+  const b = e.target.closest('[data-nota-acao]');
+  if(!b) return;
+  const f = fornecedorAtivo();
+  if(!f) return;
+  const n = notaDoForn(f);
+  const acao = b.dataset.notaAcao;
+  if(acao === 'add') n.itens.push({ id: uid(), nome: '', ncm: '', preco: 0, pares: 0 });
+  else if(acao === 'tirar'){
+    const id = b.closest('.nota-linha').dataset.id;
+    n.itens = n.itens.filter(i => i.id !== id);
+  } else if(acao === 'puxar'){
+    const ja = new Set(n.itens.map(i => i.prodId).filter(Boolean));
+    (f.produtos || []).filter(p => !ja.has(p.id)).forEach(p => n.itens.push({ id: uid(), prodId: p.id, nome: p.nome, ncm: '', preco: +p.preco || 0, pares: 0 }));
+  } else if(acao === 'zerar'){
+    if(!confirm('Zerar os pares de todas as linhas? Os produtos, preços e NCM ficam.')) return;
+    n.itens.forEach(i => { i.pares = 0; });
+    notaResultado = null;
+  } else if(acao === 'dividir'){
+    const r = dividirNota(n.itens, +n.alvo || 0);
+    if(!r){ alert(n.itens.some(i => (+i.preco || 0) > 0) ? 'Digite o valor da nota.' : 'Coloque pelo menos um produto com o valor do par.'); return; }
+    n.itens.forEach(i => { if(i.id in r.q) i.pares = r.q[i.id]; });
+    const t = totaisNota(n);
+    notaResultado = r.sobra > 0.004
+      ? `✅ ${t.pares} pares = ${fmt(t.valor)}. Ficou ${fmt(r.sobra)} abaixo de ${fmt(+n.alvo)}: nenhum par cabe nessa diferença.`
+      : `✅ Fechou certinho: ${t.pares} pares = ${fmt(t.valor)}.`;
+    if((+n.taxa || 0) > 0) notaResultado += ` Com a taxa de ${String(n.taxa).replace('.', ',')}% (${fmt(t.taxaValor)}), você paga ${fmt(t.aPagar)}.`;
+  } else if(acao === 'copiar'){
+    const txt = textoNota(f, n);
+    try{ await navigator.clipboard.writeText(txt); mostrarToastForn('📋 Texto da nota copiado.'); }
+    catch(err){ const ta = document.getElementById('notaTexto'); ta.removeAttribute('readonly'); ta.select(); document.execCommand('copy'); ta.setAttribute('readonly', ''); mostrarToastForn('📋 Texto da nota copiado.'); }
+    return;
+  } else if(acao === 'whats'){
+    const link = linkWhatsForn(f, textoNota(f, n));
+    if(link) window.open(link, '_blank', 'noopener');
+    return;
+  } else return;
+  saveFornecedores(true);
+  renderNota();
 });
 
 // ---------- Pedido ao fornecedor a partir do UpSeller ----------
