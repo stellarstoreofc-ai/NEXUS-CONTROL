@@ -8148,14 +8148,21 @@ function platDoUpseller(nome){
 // "R-FOLHA BRILHO-Prata-40" + variação "Prata,40" → "R-FOLHA BRILHO": tira do
 // fim do SKU os pedaços que são cor/tamanho (os da variação, ou só número).
 function skuBaseUp(sku, variacao, anuncio){
-  const tokens = new Set(String(variacao || '').split(/[,;]/).map(t => normTxtUp(t).replace(/ br$/, '')).filter(Boolean));
+  // Cor e número da variação, inclusive no jeito da Shein ("Branco-BR21/22").
+  const v = lerVariacaoUp(variacao);
+  const tokens = new Set([...String(variacao || '').split(/[,;]/), v.cor, v.tam].map(t => normTxtUp(t).replace(/ br$/, '').replace(/^br ?(?=\d)/, '')).filter(Boolean));
+  const ehNumero = u => /^(br ?)?\d+( \d+)?( br)?$/.test(u);
   const partes = String(sku || '').split('-').map(s => s.trim()).filter(Boolean);
   while(partes.length > 1){
-    const ult = normTxtUp(partes[partes.length - 1]).replace(/ br$/, '');
-    if(tokens.has(ult) || /^\d+( \d+)?$/.test(ult)) partes.pop(); else break;
+    const ult = normTxtUp(partes[partes.length - 1]).replace(/ br$/, '').replace(/^br ?(?=\d)/, '');
+    if(tokens.has(ult) || ehNumero(ult)) partes.pop(); else break;
   }
-  const base = partes.join('-').trim();
-  return (base || String(anuncio || '').trim() || 'SEM SKU').toUpperCase();
+  let base = partes.join('-').trim();
+  // SKU que é só o número ou a cor (a Shein às vezes manda "19") não diz
+  // qual é o produto: usa o nome do anúncio.
+  const nb = normTxtUp(base);
+  if(!nb || ehNumero(nb) || tokens.has(nb)) base = String(anuncio || '').trim();
+  return (base || 'SEM SKU').toUpperCase();
 }
 async function lerPlanilhaUpseller(arquivo){
   const XLSX = await carregarSheetJs();
