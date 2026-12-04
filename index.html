@@ -1795,7 +1795,9 @@
       <input type="file" id="vupArquivo" accept=".xlsx,.xls,.csv">
       <span id="vupArquivoTxt">📂 Escolher ou soltar o arquivo exportado</span>
     </label>
+    <div id="vupDiaEscolha"></div>
     <div id="vupConteudo"></div>
+    <div id="vupLotes"></div>
     <div class="modal-actions">
       <button type="button" class="btn btn-outline" data-fechar="overlayVendUpseller">Cancelar</button>
       <button type="button" class="btn btn-primary" id="btnVupLancar" disabled>Lançar pedidos</button>
@@ -2179,11 +2181,15 @@ const vendasVazio = () => ({ lojas: [{ id: 'principal', nome: 'Empresa 1' }], pr
 // Importação do UpSeller: mapa "loja|SKU base" → produto de Vendas (ou
 // 'ignorar'), mapa "loja do UpSeller" → loja daqui, e os pedidos já lançados
 // (chave = nº do pedido|SKU|variação) pra reimportar sem duplicar.
-const upsellerVazio = () => ({ mapa: {}, lojas: {}, pedidos: {} });
+// lotes: uma entrada por importação ({ id, em, arquivo, n, vendido, lucro })
+// — os pedidos guardam o lote em "b", pra dar pra desfazer uma importação
+// inteira. modoDia: 'pagamento' (cada pedido no dia em que foi pago) ou
+// 'fixo' (tudo no dia escolhido na hora), lembrado pra próxima vez.
+const upsellerVazio = () => ({ mapa: {}, lojas: {}, pedidos: {}, lotes: [], modoDia: 'fixo' });
 function normalizarUpseller(u){
   u = u && typeof u === 'object' && !Array.isArray(u) ? u : {};
   const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
-  return { mapa: obj(u.mapa), lojas: obj(u.lojas), pedidos: obj(u.pedidos) };
+  return { mapa: obj(u.mapa), lojas: obj(u.lojas), pedidos: obj(u.pedidos), lotes: Array.isArray(u.lotes) ? u.lotes : [], modoDia: u.modoDia === 'pagamento' ? 'pagamento' : 'fixo' };
 }
 function normalizarVendas(v){
   v = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -8057,7 +8063,9 @@ function sugerirProdutoUp(loja, l){
 // Situação de cada linha com as escolhas atuais do modal.
 function avaliarImportUp(){
   const up = vendas.upseller;
-  return impUp.linhas.map(l => {
+  const fixo = impUp.modoDia === 'fixo' ? impUp.diaFixo : '';
+  return impUp.linhas.map(l0 => {
+    const l = fixo ? { ...l0, diaPago: l0.dia, dia: fixo } : l0;
     const loja = lojaAppUp(l.lojaUp);
     const escolha = impUp.escolhas[chaveMapaUp(loja, l.base)] || '';
     let status = 'ok', lucro = 0, origem = '';
@@ -8137,7 +8145,67 @@ function htmlImportUp(){
       <p class="field-hint" style="margin-top:8px;">Lucro calculado com: ${usadas.join(' e ')}. Mesmos custos da calculadora (produto, embalagem, custo fixo, imposto e gerenciamento).</p>
     </div>` : (!pend ? `<p class="forn-hist-vazio">Nenhum pedido novo para lançar nesse arquivo. ✅</p>` : '')}`;
 }
+// Em que dia os pedidos entram: o do pagamento de cada um, ou todos num dia só.
+function htmlDiaEscolhaUp(){
+  const modo = impUp.modoDia;
+  return `<div class="vup-bloco"><h3>📅 Em que dia lançar?</h3>
+    <label class="forn-check"><input type="radio" name="vupModoDia" value="fixo"${modo === 'fixo' ? ' checked' : ''}> <span>Todos no dia
+      <input type="date" id="vupDiaFixo" value="${impUp.diaFixo}" style="margin-left:6px;"> <small>(${escapeHtml(rotuloDia(impUp.diaFixo))})</small></span></label>
+    <label class="forn-check"><input type="radio" name="vupModoDia" value="pagamento"${modo === 'pagamento' ? ' checked' : ''}> <span>Cada pedido no dia em que foi pago</span></label>
+  </div>`;
+}
+// Importações já feitas, da mais nova para a mais antiga, com o "Desfazer".
+function lotesUpseller(){
+  const up = vendas.upseller;
+  const lotes = (up.lotes || []).map(l => ({ ...l }));
+  // Pedidos de antes dos lotes existirem (sem "b") viram um lote só.
+  const antigos = Object.values(up.pedidos).filter(p => !p.b && !p.ign);
+  if(antigos.length) lotes.push({ id: '__antigo', arquivo: 'Importação anterior', em: '', n: antigos.length, vendido: r2f(antigos.reduce((s, p) => s + (p.v || 0), 0)), lucro: r2f(antigos.reduce((s, p) => s + (p.l || 0), 0)) });
+  return lotes.filter(l => l.id === '__antigo' || Object.values(up.pedidos).some(p => p.b === l.id)).sort((a, b) => String(b.em).localeCompare(String(a.em)));
+}
+function htmlLotesUp(){
+  const lotes = lotesUpseller();
+  if(!lotes.length) return '';
+  return `<div class="vup-bloco"><h3>↩️ Importações feitas</h3>
+    ${lotes.map(l => {
+      const dias = [...new Set(Object.values(vendas.upseller.pedidos).filter(p => (l.id === '__antigo' ? !p.b && !p.ign : p.b === l.id) && p.d).map(p => p.d))].sort();
+      return `<div class="forn-hist-linha">
+        <div><div>${escapeHtml(l.arquivo || 'Importação')}</div>
+          <div class="sub">${l.n} ${l.n === 1 ? 'pedido' : 'pedidos'} · vendido ${fmt(l.vendido || 0)} · lucro ${fmt(l.lucro || 0)}${dias.length ? ` · ${dias.map(formatDate).join(', ')}` : ''}${l.em ? ` · importado em ${formatDate(String(l.em).slice(0, 10))}` : ''}</div></div>
+        <button type="button" class="btn btn-danger-text btn-sm" data-vup-desfazer="${l.id}">↩️ Desfazer</button>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+// Tira dos dias exatamente o que uma importação lançou e libera os pedidos
+// para serem importados de novo.
+function desfazerLoteUp(loteId){
+  const up = vendas.upseller;
+  const chaves = Object.keys(up.pedidos).filter(k => { const p = up.pedidos[k]; return loteId === '__antigo' ? !p.b && !p.ign : p.b === loteId; });
+  let tirados = 0;
+  chaves.forEach(k => {
+    const p = up.pedidos[k];
+    const dia = p.d && vendas.dias[p.d];
+    const item = dia && dia.itens && p.k ? dia.itens[p.k] : null;
+    if(item && p.q){
+      const q = item.qtd - p.q;
+      if(q <= 0) delete dia.itens[p.k];
+      else {
+        item.preco = r4(Math.max(0, item.qtd * item.preco - (p.v || 0)) / q);
+        item.lucro = r4((item.qtd * item.lucro - (p.l || 0)) / q);
+        item.qtd = q;
+      }
+      limparDiaVendasVazio(p.d);
+      tirados++;
+    }
+    delete up.pedidos[k];
+  });
+  up.lotes = (up.lotes || []).filter(l => l.id !== loteId);
+  return tirados;
+}
 function renderImportUp(){
+  document.getElementById('vupDiaEscolha').innerHTML = impUp ? htmlDiaEscolhaUp() : '';
+  document.getElementById('vupLotes').innerHTML = htmlLotesUp();
   document.getElementById('vupConteudo').innerHTML = impUp ? htmlImportUp() : '';
   const n = impUp ? avaliarImportUp().filter(l => l.status === 'ok' || l.status === 'ignorado').length : 0;
   const ok = impUp ? avaliarImportUp().filter(l => l.status === 'ok').length : 0;
@@ -8159,7 +8227,7 @@ async function carregarArquivoUp(arquivo){
   try{
     const linhas = await lerPlanilhaUpseller(arquivo);
     const up = vendas.upseller;
-    impUp = { arquivo: arquivo.name, linhas, lojas: {}, escolhas: {} };
+    impUp = { arquivo: arquivo.name, linhas, lojas: {}, escolhas: {}, modoDia: up.modoDia || 'fixo', diaFixo: vendDia || hojeLocal() };
     linhas.forEach(l => { if(!(l.lojaUp in impUp.lojas)) impUp.lojas[l.lojaUp] = (vendas.lojas || []).some(x => x.id === up.lojas[l.lojaUp]) ? up.lojas[l.lojaUp] : LOJA_PRINCIPAL; });
     preencherEscolhasUp();
     txt.textContent = `📄 ${arquivo.name} · ${linhas.length} ${linhas.length === 1 ? 'linha' : 'linhas'} (toque para trocar o arquivo)`;
@@ -8187,6 +8255,26 @@ document.getElementById('vupArquivo').addEventListener('change', e => carregarAr
   ['dragenter', 'dragover'].forEach(ev => area.addEventListener(ev, () => area.classList.add('arrastando')));
   ['dragleave', 'drop'].forEach(ev => area.addEventListener(ev, () => area.classList.remove('arrastando')));
 })();
+document.getElementById('vupDiaEscolha').addEventListener('change', e => {
+  const t = e.target;
+  if(!impUp) return;
+  if(t.name === 'vupModoDia') impUp.modoDia = t.value;
+  else if(t.id === 'vupDiaFixo' && t.value){ impUp.diaFixo = t.value; impUp.modoDia = 'fixo'; }
+  else return;
+  renderImportUp();
+});
+document.getElementById('vupLotes').addEventListener('click', e => {
+  const b = e.target.closest('[data-vup-desfazer]');
+  if(!b) return;
+  const lote = lotesUpseller().find(l => l.id === b.dataset.vupDesfazer);
+  if(!lote) return;
+  if(!confirm(`Desfazer "${lote.arquivo}"?\n\nSai das vendas: ${lote.n} ${lote.n === 1 ? 'pedido' : 'pedidos'}, vendido ${fmt(lote.vendido || 0)}, lucro ${fmt(lote.lucro || 0)}.\nDepois dá para importar esses pedidos de novo.`)) return;
+  const n = desfazerLoteUp(lote.id);
+  saveVendas(true);
+  renderImportUp();
+  renderVendas();
+  mostrarToastForn(`↩️ Importação desfeita: ${n} ${n === 1 ? 'pedido saiu' : 'pedidos saíram'} das vendas.`);
+});
 document.getElementById('vupConteudo').addEventListener('change', e => {
   const t = e.target;
   if(!impUp) return;
@@ -8199,11 +8287,15 @@ document.getElementById('btnVupLancar').addEventListener('click', () => {
   if(!impUp) return;
   const up = vendas.upseller;
   const av = avaliarImportUp();
-  let lancados = 0, lucroTotal = 0, ultimoDia = null;
+  const loteId = uid();
+  let lancados = 0, lucroTotal = 0, vendidoTotal = 0, ultimoDia = null;
   av.forEach(l => {
-    if(l.status === 'ignorado'){ up.pedidos[l.chaveImp] = { d: l.dia, ign: 1 }; return; }
+    if(l.status === 'ignorado'){ up.pedidos[l.chaveImp] = { d: l.dia, ign: 1, b: loteId }; return; }
     if(l.status !== 'ok') return;
     const vp = vendProduto(l.escolha);
+    // Centavos fechados: o mesmo valor entra no dia e fica guardado no
+    // pedido, pra o "Desfazer" tirar exatamente o que entrou.
+    l.venda = r2f(l.venda); l.lucro = r2f(l.lucro);
     if(!(vp.plataformas || {})[l.plat]) vp.plataformas = { ...(vp.plataformas || {}), [l.plat]: {} };
     const dia = garantirDiaVendas(l.dia);
     const chave = chaveItemVenda(vp.id, l.plat, l.loja);
@@ -8216,13 +8308,15 @@ document.getElementById('btnVupLancar').addEventListener('click', () => {
     } else {
       dia.itens[chave] = { qtd: l.qtd, preco: r4(l.venda / l.qtd), lucro: r4(l.lucro / l.qtd), nome: vp.nome, plat: l.plat, prodId: vp.id, ...(l.loja !== LOJA_PRINCIPAL ? { loja: l.loja } : {}) };
     }
-    up.pedidos[l.chaveImp] = { d: l.dia, k: chave, q: l.qtd, v: r2f(l.venda), l: r2f(l.lucro) };
-    lancados++; lucroTotal += l.lucro;
+    up.pedidos[l.chaveImp] = { d: l.dia, k: chave, q: l.qtd, v: r2f(l.venda), l: r2f(l.lucro), b: loteId };
+    lancados++; lucroTotal += l.lucro; vendidoTotal += l.venda;
     if(!ultimoDia || l.dia > ultimoDia) ultimoDia = l.dia;
   });
   // Guarda as ligações (inclusive "ignorar") e as lojas para as próximas vezes.
   Object.entries(impUp.escolhas).forEach(([k, v]) => { if(v) up.mapa[k] = v; });
   Object.entries(impUp.lojas).forEach(([k, v]) => { up.lojas[k] = v; });
+  up.modoDia = impUp.modoDia;
+  if(lancados) up.lotes = [...(up.lotes || []), { id: loteId, em: new Date().toISOString(), arquivo: impUp.arquivo, n: lancados, vendido: r2f(vendidoTotal), lucro: r2f(lucroTotal) }];
   saveVendas(true);
   fecharOverlay('overlayVendUpseller');
   if(ultimoDia){ vendDia = ultimoDia; vendAba = 'dia'; }
