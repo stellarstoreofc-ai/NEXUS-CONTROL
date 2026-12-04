@@ -8515,12 +8515,20 @@ let fupImp = null;
 const CHAVE_DICA_UP_FORN = 'nexus-dica-upseller-forn';
 function dicaUpFornVista(){ try{ return localStorage.getItem(CHAVE_DICA_UP_FORN) === '1'; } catch(e){ return true; } }
 function marcarDicaUpForn(){ try{ localStorage.setItem(CHAVE_DICA_UP_FORN, '1'); } catch(e){} }
-const normTamUp = t => normTxtUp(t).replace(/ br$/, '').replace(/ /g, '/');
-// "Prata,40" · "Bronze,37 BR" · "38,0 BR,Dourado" · "Marrom Caramelo,35/36" → { cor, tam }
+const normTamUp = t => normTxtUp(t).replace(/^br ?(?=\d)/, '').replace(/ br$/, '').replace(/ /g, '/');
+// "Prata,40" · "Bronze,37 BR" · "38,0 BR,Dourado" · "Marrom Caramelo,35/36" ·
+// "Pink-BR23/24" (Shein) → { cor, tam }
 function lerVariacaoUp(txt){
-  const partes = String(txt || '').replace(/(\d+),0\b/g, '$1').split(/[,;]/)
-    .map(t => t.trim().replace(/\s*\bBR$/i, '').trim()).filter(Boolean);
+  const semBr = t => t.trim().replace(/\s*\bBR$/i, '').replace(/^BR\s*(?=\d)/i, '').trim();
   const ehTam = t => /^\d+([.,]\d+)?(\s*[\/-]\s*\d+)?$/.test(t) || /^(pp|p|m|g|gg|xg|xgg|u|unico|único)$/i.test(t);
+  const partes = String(txt || '').replace(/(\d+),0\b/g, '$1').split(/[,;]/).map(semBr).filter(Boolean)
+    // Sem vírgula a Shein usa hífen ("Pink-BR23/24"): separa só se um dos
+    // pedaços for numeração (não quebra "23-24" nem "Azul-Marinho").
+    .flatMap(t => {
+      if(ehTam(t) || !t.includes('-')) return [t];
+      const sub = t.split('-').map(semBr).filter(Boolean);
+      return sub.some(ehTam) ? sub : [t];
+    });
   return { tam: partes.find(ehTam) || '', cor: partes.filter(t => !ehTam(t)).join(' ') };
 }
 // Cor e tamanho de uma linha no cadastro do produto do fornecedor. O que não
