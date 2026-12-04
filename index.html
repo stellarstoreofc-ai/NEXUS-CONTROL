@@ -1090,6 +1090,8 @@
 
   .fat-display{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;}
   .fat-edit{display:flex;gap:6px;margin-top:10px;}
+  .fat-origem{font-size:12px;opacity:.75;margin-top:6px;}
+  .fat-origem .link-btn{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;}
   .fat-edit input{flex:1;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;}
 
   /* Gráfico de faturamento */
@@ -1297,6 +1299,7 @@
                 <div class="card-value" id="relFaturamento">R$ 0,00</div>
                 <button class="btn btn-outline btn-sm" id="btnEditarFaturamento">Editar</button>
               </div>
+              <div class="fat-origem" id="relFatOrigem"></div>
               <div class="fat-edit" id="fatEditRow" style="display:none;">
                 <input type="number" id="fatInput" step="0.01" min="0" placeholder="0,00">
                 <button class="btn btn-primary btn-sm" id="btnSalvarFaturamento">Salvar</button>
@@ -2714,6 +2717,14 @@ document.getElementById('mesPickerHoje').addEventListener('click', () => {
 
 setRelatorioYm(currentYm());
 
+// Faturamento do mês: o digitado à mão (> 0) vale; sem ele, é o total vendido
+// em Vendas e lucro (todas as lojas) — que, com a importação do UpSeller, é o
+// valor real de cada pedido. Antes do login (colunaVendasOk falso) as funções
+// de vendas ainda não existem, então o automático é 0.
+function faturamentoManualMes(ym){ const v = +faturamento[ym]; return v > 0 ? v : null; }
+function faturamentoAutoMes(ym){ return colunaVendasOk ? resumoLinhas(linhasVendaMes(ym, 'todas')).vendido : 0; }
+function faturamentoMes(ym){ const m = faturamentoManualMes(ym); return m !== null ? m : faturamentoAutoMes(ym); }
+
 function renderRelatorio(){
   const ym = relatorioMesInput.value || currentYm();
 
@@ -2721,10 +2732,15 @@ function renderRelatorio(){
     .reduce((s,i) => s + i.valor, 0);
   const saiu = data.filter(i => i.tipo === 'despesa' && i.status === 'pago' && (i.pagoEm || '').slice(0,7) === ym)
     .reduce((s,i) => s + i.valor, 0);
-  const fat = faturamento[ym] || 0;
+  const fat = faturamentoMes(ym);
   const saldo = fat + entrou - saiu;
 
   document.getElementById('relFaturamento').textContent = fmt(fat);
+  const manual = faturamentoManualMes(ym);
+  const auto = faturamentoAutoMes(ym);
+  document.getElementById('relFatOrigem').innerHTML = manual === null
+    ? (auto > 0 ? '🔗 Automático: total vendido em Vendas e lucro' : '')
+    : `✏️ Digitado à mão${auto > 0 && r2f(auto) !== r2f(manual) ? ` · <button type="button" class="link-btn" id="btnFatUsarAuto">usar o das vendas (${fmt(auto)})</button>` : ''}`;
   document.getElementById('relEntrou').textContent = fmt(entrou);
   document.getElementById('relSaiu').textContent = fmt(saiu);
   document.getElementById('relSaldo').textContent = fmt(saldo);
@@ -2747,7 +2763,7 @@ function renderFaturamentoChart(mesSelecionado){
     meses.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2,'0')}`);
   }
 
-  const valores = meses.map(ym => faturamento[ym] || 0);
+  const valores = meses.map(faturamentoMes);
   const max = Math.max(...valores, 1);
   const TRACK_HEIGHT = 130;
 
@@ -2776,7 +2792,8 @@ document.getElementById('faturamentoChart').addEventListener('click', e => {
 
 document.getElementById('btnEditarFaturamento').addEventListener('click', () => {
   const ym = relatorioMesInput.value || currentYm();
-  document.getElementById('fatInput').value = faturamento[ym] || '';
+  document.getElementById('fatInput').value = faturamentoManualMes(ym) || '';
+  document.getElementById('fatInput').placeholder = faturamentoAutoMes(ym) > 0 ? `vazio = automático (${fmt(faturamentoAutoMes(ym))})` : '0,00';
   document.getElementById('fatEditRow').style.display = 'flex';
   document.getElementById('fatInput').focus();
 });
@@ -2784,7 +2801,16 @@ document.getElementById('btnEditarFaturamento').addEventListener('click', () => 
 document.getElementById('btnSalvarFaturamento').addEventListener('click', () => {
   const ym = relatorioMesInput.value || currentYm();
   const val = parseFloat(document.getElementById('fatInput').value) || 0;
-  faturamento[ym] = val;
+  // Vazio (ou 0) volta para o automático das vendas.
+  if(val > 0) faturamento[ym] = val; else delete faturamento[ym];
+  saveFaturamento();
+  renderRelatorio();
+});
+document.getElementById('relFatOrigem').addEventListener('click', e => {
+  if(!e.target.closest('#btnFatUsarAuto')) return;
+  const ym = relatorioMesInput.value || currentYm();
+  if(!confirm(`Trocar o faturamento digitado (${fmt(faturamentoManualMes(ym))}) pelo total vendido em Vendas e lucro (${fmt(faturamentoAutoMes(ym))})?`)) return;
+  delete faturamento[ym];
   saveFaturamento();
   renderRelatorio();
 });
@@ -2815,7 +2841,7 @@ function renderRelatorioAnual(){
   let fatAno = 0;
   for(let mes = 1; mes <= 12; mes++){
     const ym = `${relatorioAno}-${String(mes).padStart(2,'0')}`;
-    const valor = faturamento[ym] || 0;
+    const valor = faturamentoMes(ym);
     fatAno += valor;
     mesesValores.push({ ym, valor });
   }
