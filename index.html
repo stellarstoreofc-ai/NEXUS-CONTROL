@@ -5150,6 +5150,31 @@ function chaveVariacao(produto, cor, tamanho){
   return temCores ? cor : tamanho;
 }
 function nomesCores(produto){ return (produto && produto.cores || []).map(c => c.nome); }
+// Cor sem foto própria: uma bolinha com a cor pelo nome ("Preto", "Marsala",
+// "Azul Marinho"…). Nome que não está na lista volta null (fica a foto do produto).
+const CORES_POR_NOME = {
+  'preto': '#1f1f1f', 'preta': '#1f1f1f', 'branco': '#ffffff', 'branca': '#ffffff', 'off white': '#f5f1e6', 'gelo': '#eef1f4',
+  'nude': '#e3bc9a', 'bege': '#d8c3a5', 'creme': '#f6edc8', 'areia': '#d9c7a3', 'caqui': '#c3b091', 'champagne': '#f1ddb0', 'perola': '#f0ead6',
+  'marsala': '#8b2942', 'vinho': '#6d1a2a', 'bordo': '#6d1a2a', 'vermelho': '#dc2626', 'vermelha': '#dc2626', 'coral': '#ff7f50', 'salmao': '#fa8072',
+  'rosa': '#f472b6', 'rosa claro': '#f9c5d5', 'rosa bebe': '#f9c5d5', 'pink': '#ec4899', 'fucsia': '#d6249f', 'lilas': '#c4a7e7', 'roxo': '#7c3aed', 'roxa': '#7c3aed', 'lavanda': '#b9a7e0',
+  'azul': '#2563eb', 'azul marinho': '#1e2a5a', 'marinho': '#1e2a5a', 'azul claro': '#93c5fd', 'azul bebe': '#a7c7f2', 'jeans': '#3b5b8c', 'turquesa': '#14b8a6', 'tiffany': '#0abab5',
+  'verde': '#16a34a', 'verde militar': '#4b5320', 'verde agua': '#7fd1b9', 'menta': '#98e2c6', 'oliva': '#708238',
+  'amarelo': '#facc15', 'amarela': '#facc15', 'mostarda': '#d4a017', 'laranja': '#f97316',
+  'marrom': '#7c4a2d', 'caramelo': '#c68642', 'cafe': '#4b3621', 'chocolate': '#5a3825', 'castanho': '#6f4e37', 'conhaque': '#9a4e1c', 'whisky': '#a0632a', 'camel': '#c19a6b',
+  'cinza': '#9ca3af', 'grafite': '#4b5563', 'chumbo': '#4b5563', 'prata': '#c0c0c0', 'prateado': '#c0c0c0', 'dourado': '#d4af37', 'dourada': '#d4af37', 'ouro': '#d4af37',
+  'bronze': '#b08d57', 'cobre': '#b87333', 'rose': '#e8b4b8', 'rose gold': '#e8b4b8'
+};
+const CHAVES_COR_NOME = Object.keys(CORES_POR_NOME).sort((a, b) => b.length - a.length);
+function corDoNome(nome){
+  const n = ' ' + normTxtUp(nome) + ' ';
+  if(n.trim() === '') return null;
+  const k = CHAVES_COR_NOME.find(c => n.includes(' ' + c + ' '));
+  return k ? CORES_POR_NOME[k] : null;
+}
+function fotoPropriaDaCor(produto, cor){
+  const c = (produto && produto.cores || []).find(x => x.nome === cor);
+  return (c && c.foto) || null;
+}
 function fotoDaCor(produto, cor){
   const c = (produto && produto.cores || []).find(x => x.nome === cor);
   return (c && c.foto) || (produto && produto.foto) || null;
@@ -5205,7 +5230,7 @@ function linhasDoItem(produto, item, nomeItem){
   const montar = (cor, g, qtd) => {
     const tamanhos = listaTam(g || {});
     const t = tamanhos.map(x => `${x.tam}: ${x.qtd}`).join(' · ');
-    return { foto: cor ? fotoDaCor(produto, cor) : (produto ? produto.foto : null), nome: nomeItem, sku: (produto && produto.sku) || '', cor, preco: item.preco,
+    return { foto: cor ? fotoDaCor(produto, cor) : (produto ? produto.foto : null), corHex: cor && !fotoPropriaDaCor(produto, cor) ? corDoNome(cor) : null, nome: nomeItem, sku: (produto && produto.sku) || '', cor, preco: item.preco,
              qtd, valor: r2f(qtd * item.preco), tamanhos,
              detalhe: (t ? `Tam. ${t}  ·  ` : '') + `${fmt(item.preco)}/un` };
   };
@@ -5314,11 +5339,12 @@ function htmlCardProdutoPedido(f, p, doDia){
         <div class="forn-prod-topo">${foto}<div><div class="forn-prod-nome">${escapeHtml(p.nome)}${p.sku ? ` <span class="forn-prod-sku">SKU ${escapeHtml(p.sku)}</span>` : ''}</div>${precoHtml}</div></div>
         ${cores.map(c => {
           const q = qtdCor(c.nome);
-          const fotoCor = fotoDaCor(p, c.nome);
+          const fotoCor = fotoPropriaDaCor(p, c.nome) || (corDoNome(c.nome) ? null : fotoDaCor(p, c.nome));
+          const hexCor = fotoCor ? null : corDoNome(c.nome);
           const aberta = !corFechadaPedido[p.id + '|' + c.nome];
           return `<div class="forn-cor-secao${q > 0 ? ' tem' : ''}${aberta ? ' aberta' : ''}">
             <button type="button" class="forn-cor-cab" data-acao="toggle-cor" data-prod="${p.id}" data-cor="${escapeHtml(c.nome)}" aria-expanded="${aberta}">
-              ${fotoCor ? `<img src="${fotoCor}" alt="">` : `<span class="forn-cor-bolinha"></span>`}
+              ${fotoCor ? `<img src="${fotoCor}" alt="">` : `<span class="forn-cor-bolinha"${hexCor ? ` style="background:${hexCor}"` : ''}></span>`}
               <span class="forn-cor-texto">
                 <span class="forn-cor-nome">${escapeHtml(c.nome)}${q > 0 ? ` · ${q} ${q === 1 ? 'par' : 'pares'}` : ''}</span>
                 ${q > 0 && !aberta ? `<span class="forn-cor-escolhidos">${escapeHtml(escolhidos(c.nome))}</span>` : ''}
@@ -5964,6 +5990,14 @@ async function gerarImagemPedido({ titulo, subtitulo, linhas, totalPecas, totalV
       ctx.textAlign = 'left';
     }
     ctx.restore();
+    // Cor sem foto própria: bolinha com a cor no canto da foto do produto.
+    if(l.corHex){
+      const r = Math.round(lado * 0.2);
+      const cx = x + lado - r - 4, cy = y + lado - r - 4;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = l.corHex; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(15,34,84,.25)'; ctx.stroke();
+    }
   }
   function desenharCaixaNumero(t, bx, by){
     ctx.fillStyle = '#ffffff';
