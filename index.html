@@ -597,6 +597,26 @@
   .vup-dia.outro{position:relative;overflow:hidden;}
   .vup-dia.outro input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
   .vup-destino{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--green-bg);color:#065f46;font-size:14px;font-weight:600;}
+  .vup-lojas summary{cursor:pointer;font-size:14px;color:var(--muted);list-style:none;}
+  .vup-lojas summary::-webkit-details-marker{display:none;}
+  .vup-lojas summary span{color:var(--accent);font-weight:700;margin-left:6px;text-decoration:underline;}
+  .vup-lojas[open] summary{margin-bottom:6px;}
+  .fup-forns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
+  .fup-lista{max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:12px;}
+  .fup-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;font-size:14px;}
+  .fup-item:last-child{border-bottom:0;}
+  .fup-item.fora{opacity:.55;}
+  .fup-item .sub{display:block;font-size:12px;color:var(--muted);}
+  .fup-item .tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--amber-bg);color:#92400e;white-space:nowrap;}
+  .fup-item .var{font-weight:700;white-space:nowrap;}
+  .fup-topo button{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;}
+  .fup-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+  .fup-prev{border:1px solid var(--border);border-radius:12px;padding:10px 14px;background:var(--surface);}
+  .fup-prev-prod{padding:6px 0;border-bottom:1px dashed var(--border);}
+  .fup-prev-prod:last-child{border-bottom:0;}
+  .fup-prev-prod .cor{font-size:13px;margin-left:10px;color:var(--muted);}
+  .fup-prev-prod .cor b{color:var(--text);}
+  .fup-total{display:flex;justify-content:space-between;font-weight:800;font-size:16px;margin-top:8px;}
   @keyframes vupPop{0%{transform:scale(.8);}60%{transform:scale(1.08);}100%{transform:scale(1);}}
   @media (max-width:640px){ .vup-linha{grid-template-columns:1fr;} .vup-modos{grid-template-columns:1fr;} }
   .vend-acoes input[type=search]{flex:1;min-width:180px;border:1px solid var(--border);border-radius:10px;padding:9px 12px;font:inherit;background:var(--surface);}
@@ -1824,6 +1844,25 @@
     <div class="modal-actions">
       <button type="button" class="btn btn-outline" data-fechar="overlayVendPuxar">Cancelar</button>
       <button type="button" class="btn btn-primary" id="btnVpxTrazer">Trazer selecionados</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayFornUpseller">
+  <div class="modal" style="max-width:820px;">
+    <div class="modal-header">
+      <h2>📥 Pedido ao fornecedor pelo UpSeller</h2>
+      <button type="button" class="modal-close-x" data-fechar="overlayFornUpseller" aria-label="Fechar">✕</button>
+    </div>
+    <p class="field-hint" style="margin:0 0 12px;">No UpSeller, selecione os pedidos e use <strong>Exportar</strong>. Solte aqui o arquivo: você marca os pedidos, escolhe o fornecedor e os pares entram no pedido do dia, prontos para o print.</p>
+    <label class="vup-arquivo">
+      <input type="file" id="fupArquivo" accept=".xlsx,.xls,.csv">
+      <span id="fupArquivoTxt">📂 Escolher ou soltar o arquivo exportado</span>
+    </label>
+    <div id="fupConteudo"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" data-fechar="overlayFornUpseller">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnFupLancar" disabled>Adicionar ao pedido</button>
     </div>
   </div>
 </div>
@@ -5343,6 +5382,7 @@ function renderPedidos(){
           <div class="label">Pedido do dia · ${pecas} ${pecas === 1 ? 'peça' : 'peças'}</div>
           <div class="valor" id="fornTotalDia">${fmt(totalDia)}</div>
         </div>
+        <button type="button" class="btn btn-outline btn-sm" data-acao="upseller-forn" title="Montar o pedido com os pedidos exportados do UpSeller">📥 UpSeller</button>
         <button type="button" class="btn btn-outline btn-sm" data-acao="print-dia" ${pecas ? '' : 'disabled style="opacity:.5;cursor:not-allowed;"'} title="Gerar a imagem do pedido pra mandar pro fornecedor">📸 Print</button>
         ${rasc ? `<button type="button" class="btn btn-primary btn-sm" data-acao="confirmar-pedido">✅ Confirmar pedido</button>` : ''}
       </div>
@@ -7119,6 +7159,7 @@ function cliqueTelaForn(e){
   if(acao === 'editar-fornecedor') return abrirModalFornecedor(f);
   if(acao === 'novo-produto') return abrirModalFornProduto();
   if(acao === 'puxar-calc-forn') return abrirModalPuxarCalcForn();
+  if(acao === 'upseller-forn') return abrirFornUpseller();
   if(acao === 'editar-produto') return abrirModalFornProduto((f.produtos || []).find(p => p.id === btn.dataset.prod));
   if(acao === 'pagar') return abrirModalPagamentoForn(faltaMesForn(f, fornMes) > 0.004 ? fornMes : null);
   if(acao === 'abater') return abrirModalAbatimentoForn(fornMes);
@@ -8193,10 +8234,10 @@ function htmlImportUp(){
     ${semLucro.length ? `<div class="vup-aviso">⚠️ Sem lucro cadastrado, entram com lucro R$ 0: ${semLucro.map(escapeHtml).join(', ')}. Ligue o produto à calculadora (ou cadastre o lucro dessa plataforma no ✏️) antes de importar.</div>` : ''}
     ${pend ? `<div class="vup-aviso">⚠️ ${pend} ${pend === 1 ? 'pedido ainda não tem' : 'pedidos ainda não têm'} produto. Escolha abaixo (só na primeira vez) ou marque "ignorar". Os que ficarem sem produto não entram agora e aparecem de novo na próxima importação.</div>` : ''}
     ${conta('semplat') || conta('semdata') ? `<div class="vup-aviso">${conta('semplat') ? `${conta('semplat')} pedido(s) de plataforma que o app não conhece. ` : ''}${conta('semdata') ? `${conta('semdata')} pedido(s) sem data de pagamento.` : ''} Esses ficam de fora.</div>` : ''}
-    ${lojasApp.length > 1 ? `<div class="vup-bloco"><h3>🏪 Cada loja do UpSeller vai para qual loja daqui?</h3>
+    ${lojasApp.length > 1 ? `<details class="vup-bloco vup-lojas"><summary>🏪 Lojas: ${(() => { const usadas = [...new Set(lojasUp.map(lojaAppUp))]; return usadas.length === 1 ? `tudo vai para <strong>${escapeHtml((lojasApp.find(la => la.id === usadas[0]) || {}).nome || '')}</strong>` : `${usadas.length} lojas daqui`; })()} <span>trocar</span></summary>
       ${lojasUp.map(lu => `<div class="vup-linha"><div><strong>${escapeHtml(lu)}</strong></div>
         <select data-vup-loja="${escapeHtml(lu)}">${lojasApp.map(la => `<option value="${la.id}"${la.id === lojaAppUp(lu) ? ' selected' : ''}>${escapeHtml(la.nome)}</option>`).join('')}</select></div>`).join('')}
-    </div>` : ''}
+    </details>` : ''}
     ${listaGrupos.length ? `<div class="vup-bloco"><h3>🔗 Qual produto é cada SKU?</h3>
       ${listaGrupos.map(g => `<div class="vup-linha${g.escolha ? '' : ' pendente'}">
         <div><strong>${escapeHtml(g.base)}</strong>
@@ -8420,6 +8461,236 @@ document.getElementById('btnVupLancar').addEventListener('click', () => {
   renderVendas();
   mostrarToastForn(lancados ? `📥 ${lancados} ${lancados === 1 ? 'pedido lançado' : 'pedidos lançados'} · lucro ${fmt(r2f(lucroTotal))}` : '📥 Escolhas salvas.', lancados > 0);
 });
+
+// ---------- Pedido ao fornecedor a partir do UpSeller ----------
+// Mesmo arquivo de Pedidos → Exportar. Cada linha (pedido + SKU + variação)
+// vira pares no RASCUNHO do pedido do dia (f.rascunhos[dia]) do fornecedor
+// escolhido — depois é o fluxo de sempre: conferir, Confirmar pedido, Print.
+// Fica gravado no fornecedor: f.upMapa[skuBase] = produtoId | 'ignorar' e
+// f.upPedidos[chaveImp] = dia (para avisar "já pedido" na próxima vez).
+let fupImp = null;
+const normTamUp = t => normTxtUp(t).replace(/ br$/, '').replace(/ /g, '/');
+// "Prata,40" · "Bronze,37 BR" · "38,0 BR,Dourado" · "Marrom Caramelo,35/36" → { cor, tam }
+function lerVariacaoUp(txt){
+  const partes = String(txt || '').replace(/(\d+),0\b/g, '$1').split(/[,;]/)
+    .map(t => t.trim().replace(/\s*\bBR$/i, '').trim()).filter(Boolean);
+  const ehTam = t => /^\d+([.,]\d+)?(\s*[\/-]\s*\d+)?$/.test(t) || /^(pp|p|m|g|gg|xg|xgg|u|unico|único)$/i.test(t);
+  return { tam: partes.find(ehTam) || '', cor: partes.filter(t => !ehTam(t)).join(' ') };
+}
+// Cor e tamanho de uma linha no cadastro do produto do fornecedor. O que não
+// existir lá volta em "novaCor"/"novoTam" (é cadastrado ao adicionar).
+function variacaoNoProdutoUp(prod, v){
+  const cores = nomesCores(prod), tams = prod.variacoes || [];
+  let cor = '', tam = '', novaCor = '', novoTam = '';
+  // Só cria cor/tamanho em quem já usa aquela dimensão (ou em produto sem
+  // nenhuma): produto só de tamanhos ignora a cor do anúncio, e vice-versa.
+  const vazio = !cores.length && !tams.length;
+  if(cores.length || (vazio && v.cor)){
+    const n = normTxtUp(v.cor);
+    cor = cores.find(c => normTxtUp(c) === n) || cores.find(c => n && (normTxtUp(c).includes(n) || n.includes(normTxtUp(c)))) || '';
+    if(!cor && v.cor){ cor = v.cor; novaCor = v.cor; }
+  }
+  if(tams.length || (vazio && v.tam)){
+    tam = tams.find(t => normTamUp(t) === normTamUp(v.tam)) || '';
+    if(!tam && v.tam){ tam = v.tam; novoTam = v.tam; }
+  }
+  const temCor = !!(cores.length || novaCor) && !!cor, temTam = !!(tams.length || novoTam) && !!tam;
+  const chave = temCor && temTam ? cor + SEP_COR + tam : temCor ? cor : temTam ? tam : null;
+  return { cor, tam, novaCor, novoTam, chave };
+}
+function sugerirProdFornUp(f, l){
+  const lista = f.produtos || [];
+  const salvo = (f.upMapa || {})[l.base];
+  if(salvo === 'ignorar' || lista.some(p => p.id === salvo)) return salvo;
+  const b = normTxtUp(l.base);
+  const porSku = lista.find(p => p.sku && normTxtUp(p.sku) === b);
+  if(porSku) return porSku.id;
+  // O mesmo SKU já ligado em Vendas a um produto da calculadora.
+  const vm = vendas && vendas.upseller ? vendas.upseller.mapa : {};
+  for(const [k, vid] of Object.entries(vm || {})){
+    if(!k.endsWith('|' + l.base)) continue;
+    const vp = vendProduto(vid);
+    const p = vp && vp.calcId && lista.find(x => x.calcId === vp.calcId);
+    if(p) return p.id;
+  }
+  const palavras = new Set(normTxtUp(`${l.base} ${l.anuncio}`).split(' ').filter(p => p.length >= 3 && !/^\d+$/.test(p) && !PALAVRAS_COMUNS_UP.has(p)));
+  const notas = lista.map(p => ({ id: p.id, n: new Set(normTxtUp(`${p.nome} ${p.sku || ''}`).split(' ').filter(x => palavras.has(x))).size })).sort((a, b) => b.n - a.n);
+  if(!notas.length || notas[0].n < 2 || (notas[1] && notas[1].n === notas[0].n)) return '';
+  return notas[0].id;
+}
+function abrirFornUpseller(){
+  if(!fornecedorAtivo()) return;
+  fupImp = null;
+  document.getElementById('fupArquivo').value = '';
+  document.getElementById('fupArquivoTxt').textContent = '📂 Escolher ou soltar o arquivo exportado';
+  renderFornUp();
+  abrirOverlay('overlayFornUpseller');
+}
+async function carregarArquivoFornUp(arquivo){
+  if(!arquivo) return;
+  const txt = document.getElementById('fupArquivoTxt');
+  txt.textContent = `⏳ Lendo ${arquivo.name}...`;
+  try{
+    const todas = await lerPlanilhaUpseller(arquivo);
+    const vistos = new Set();
+    const linhas = todas.filter(l => !l.cancelado && !vistos.has(l.chaveImp) && vistos.add(l.chaveImp))
+      .map(l => ({ ...l, v: lerVariacaoUp(l.variacao) }));
+    const f = fornecedorAtivo();
+    fupImp = { arquivo: arquivo.name, linhas, cancelados: todas.filter(l => l.cancelado).length, fornId: f.id, escolhas: {}, sel: new Set(), dia: fornDia || hojeLocal() };
+    prepararFornUp();
+    txt.textContent = `📄 ${arquivo.name} · ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'} (toque para trocar o arquivo)`;
+  } catch(err){
+    fupImp = null;
+    txt.textContent = '📂 Escolher ou soltar o arquivo exportado';
+    alert(err.message || 'Não consegui ler esse arquivo.');
+  }
+  renderFornUp();
+}
+// Escolhas e marcados para o fornecedor da vez (refeito ao trocar de fornecedor).
+function prepararFornUp(){
+  const f = fornecedores.find(x => x.id === fupImp.fornId);
+  fupImp.escolhas = {};
+  fupImp.linhas.forEach(l => { if(!(l.base in fupImp.escolhas)) fupImp.escolhas[l.base] = sugerirProdFornUp(f, l); });
+  const ja = (f && f.upPedidos) || {};
+  fupImp.sel = new Set(fupImp.linhas.filter(l => !ja[l.chaveImp] && fupImp.escolhas[l.base] !== 'ignorar').map(l => l.chaveImp));
+}
+// O que vai entrar: por produto do fornecedor → cor → tamanho.
+function resumoFornUp(f){
+  const itens = [];
+  let pendentes = 0;
+  fupImp.linhas.forEach(l => {
+    if(!fupImp.sel.has(l.chaveImp)) return;
+    const esc = fupImp.escolhas[l.base];
+    if(esc === 'ignorar') return;
+    const prod = (f.produtos || []).find(p => p.id === esc);
+    if(!prod){ pendentes++; return; }
+    itens.push({ l, prod, vr: variacaoNoProdutoUp(prod, l.v) });
+  });
+  return { itens, pendentes };
+}
+function renderFornUp(){
+  const el = document.getElementById('fupConteudo');
+  const btn = document.getElementById('btnFupLancar');
+  btn.disabled = true;
+  if(!fupImp){ el.innerHTML = ''; return; }
+  const f = fornecedores.find(x => x.id === fupImp.fornId);
+  const ja = (f && f.upPedidos) || {};
+  const ddmm = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
+  const bases = [...new Set(fupImp.linhas.filter(l => fupImp.sel.has(l.chaveImp)).map(l => l.base))];
+  const semProd = bases.filter(b => !fupImp.escolhas[b] || (fupImp.escolhas[b] !== 'ignorar' && !(f.produtos || []).some(p => p.id === fupImp.escolhas[b])));
+  const { itens, pendentes } = resumoFornUp(f);
+  // Prévia agrupada
+  const grupos = {};
+  itens.forEach(({ l, prod, vr }) => {
+    const g = grupos[prod.id] = grupos[prod.id] || { prod, pares: 0, cores: {} };
+    g.pares += l.qtd;
+    const c = g.cores[vr.cor || ''] = g.cores[vr.cor || ''] || {};
+    c[vr.tam || ''] = (c[vr.tam || ''] || 0) + l.qtd;
+  });
+  const novos = [];
+  itens.forEach(({ prod, vr }) => {
+    if(vr.novaCor) novos.push(`cor ${vr.novaCor} em ${prod.nome}`);
+    if(vr.novoTam) novos.push(`tamanho ${vr.novoTam} em ${prod.nome}`);
+  });
+  const novosUnicos = [...new Set(novos)];
+  const totPares = itens.reduce((s, x) => s + x.l.qtd, 0);
+  const totValor = r2f(Object.values(grupos).reduce((s, g) => s + g.pares * precoDoDia(f, g.prod, fupImp.dia), 0));
+  const txtTam = obj => Object.entries(obj).map(([t, q]) => t ? `${escapeHtml(t)} <b>×${q}</b>` : `<b>${q}</b>`).join(' · ');
+  el.innerHTML = `
+    <div class="vup-bloco"><h3>🏭 Para qual fornecedor?</h3>
+      <div class="fup-forns">${fornecedores.map(x => `<button type="button" class="vup-dia${x.id === fupImp.fornId ? ' ativo' : ''}" data-fup-forn="${x.id}"><b>${escapeHtml(x.nome)}</b><span>${(x.produtos || []).length} produtos</span></button>`).join('')}</div>
+    </div>
+    <div class="vup-bloco">
+      <div class="fup-topo"><h3 style="margin:0;">📦 Quais pedidos? <small style="font-weight:600;color:var(--muted);">${fupImp.sel.size} de ${fupImp.linhas.length} marcados</small></h3>
+        <span><button type="button" class="link" data-fup-marcar="todos">Marcar todos</button> · <button type="button" class="link" data-fup-marcar="nenhum">Nenhum</button></span></div>
+      <div class="fup-lista">${fupImp.linhas.map(l => `<label class="fup-item${fupImp.sel.has(l.chaveImp) ? '' : ' fora'}">
+        <input type="checkbox" data-fup-sel="${escapeHtml(l.chaveImp)}"${fupImp.sel.has(l.chaveImp) ? ' checked' : ''}>
+        <span><strong>${escapeHtml(l.base)}</strong> <span class="var">${escapeHtml([l.v.cor, l.v.tam].filter(Boolean).join(' · '))}${l.qtd > 1 ? ` · ${l.qtd} pares` : ''}</span>
+          <span class="sub">${escapeHtml(l.platNome)} · pedido ${escapeHtml(l.pedido)}${l.dia ? ` · pago ${ddmm(l.dia)}` : ''}</span></span>
+        ${fupImp.escolhas[l.base] === 'ignorar' ? `<span class="tag">não é deste fornecedor</span>` : ja[l.chaveImp] ? `<span class="tag">já pedido ${ddmm(ja[l.chaveImp])}</span>` : '<span></span>'}
+      </label>`).join('')}</div>
+      ${fupImp.cancelados ? `<p class="field-hint" style="margin-top:6px;">${fupImp.cancelados} cancelado(s) ficaram de fora.</p>` : ''}
+    </div>
+    ${bases.length ? `<details class="vup-bloco vup-lojas"${semProd.length ? ' open' : ''}><summary>🔗 ${semProd.length ? `<strong style="color:#b45309;">${semProd.length} SKU sem produto: escolha abaixo</strong>` : 'Todos os SKUs ligados a produtos do fornecedor'} <span>ver</span></summary>
+      ${bases.map(b => `<div class="vup-linha${semProd.includes(b) ? ' pendente' : ''}"><div><strong>${escapeHtml(b)}</strong></div>
+        <select data-fup-base="${escapeHtml(b)}"><option value="">Escolha o produto...</option>${(f.produtos || []).map(p => `<option value="${p.id}"${fupImp.escolhas[b] === p.id ? ' selected' : ''}>${escapeHtml(p.nome)}${p.sku ? ` (${escapeHtml(p.sku)})` : ''}</option>`).join('')}<option value="ignorar"${fupImp.escolhas[b] === 'ignorar' ? ' selected' : ''}>Não é deste fornecedor (ignorar)</option></select></div>`).join('')}
+    </details>` : ''}
+    <div class="vup-bloco"><h3>📅 Em que dia de pedido?</h3>
+      <div class="vup-dias" style="margin-top:0;">${[somarDias(hojeLocal(), -1), hojeLocal(), somarDias(hojeLocal(), 1)].map((d, i) => `<button type="button" class="vup-dia${fupImp.dia === d ? ' ativo' : ''}" data-fup-dia="${d}"><b>${['Ontem', 'Hoje', 'Amanhã'][i]}</b><span>${ddmm(d)}</span></button>`).join('')}
+        <label class="vup-dia outro${[-1, 0, 1].some(n => somarDias(hojeLocal(), n) === fupImp.dia) ? '' : ' ativo'}"><b>📆 Outro dia</b><span>${ddmm(fupImp.dia)}</span><input type="date" id="fupDia" value="${fupImp.dia}" aria-label="Escolher outro dia"></label></div>
+    </div>
+    ${itens.length ? `<div class="vup-bloco"><h3>🧾 Resumo do pedido para ${escapeHtml(f.nome)}</h3><div class="fup-prev">
+      ${Object.values(grupos).map(g => `<div class="fup-prev-prod"><strong>${escapeHtml(g.prod.nome)}</strong> · ${g.pares} ${g.pares === 1 ? 'par' : 'pares'}
+        ${Object.entries(g.cores).map(([cor, t]) => `<div class="cor">${cor ? `<b>${escapeHtml(cor)}:</b> ` : ''}${txtTam(t)}</div>`).join('')}</div>`).join('')}
+      <div class="fup-total"><span>${totPares} ${totPares === 1 ? 'par' : 'pares'}</span><span>${fmt(totValor)}</span></div>
+    </div>
+    ${novosUnicos.length ? `<p class="field-hint" style="margin-top:6px;">➕ Vai cadastrar no fornecedor: ${novosUnicos.map(escapeHtml).join(', ')}.</p>` : ''}</div>` : ''}
+    ${pendentes ? `<div class="vup-aviso">⚠️ ${pendentes} ${pendentes === 1 ? 'item marcado está' : 'itens marcados estão'} sem produto. Escolha o produto em "SKU sem produto" ou desmarque.</div>` : ''}
+    <div class="vup-destino">🎯 ${itens.length ? `${totPares} ${totPares === 1 ? 'par entra' : 'pares entram'} no pedido de <strong>${escapeHtml(rotuloDia(fupImp.dia))}${rotuloDia(fupImp.dia).includes('/') ? '' : ', ' + ddmm(fupImp.dia)}</strong> como rascunho. Depois é só conferir e confirmar.` : 'Marque os pedidos que vão para este fornecedor.'}</div>`;
+  btn.disabled = !itens.length || pendentes > 0;
+  btn.textContent = itens.length ? `Adicionar ${totPares} ${totPares === 1 ? 'par' : 'pares'} e gerar o print` : 'Adicionar ao pedido';
+}
+document.getElementById('fupArquivo').addEventListener('change', e => carregarArquivoFornUp(e.target.files[0]));
+(() => {
+  const area = document.querySelector('#overlayFornUpseller .vup-arquivo');
+  ['dragenter', 'dragover'].forEach(ev => area.addEventListener(ev, () => area.classList.add('arrastando')));
+  ['dragleave', 'drop'].forEach(ev => area.addEventListener(ev, () => area.classList.remove('arrastando')));
+})();
+document.getElementById('fupConteudo').addEventListener('click', e => {
+  if(!fupImp) return;
+  const fo = e.target.closest('[data-fup-forn]');
+  const di = e.target.closest('[data-fup-dia]');
+  const mk = e.target.closest('[data-fup-marcar]');
+  if(fo){ fupImp.fornId = fo.dataset.fupForn; prepararFornUp(); }
+  else if(di) fupImp.dia = di.dataset.fupDia;
+  else if(mk) fupImp.sel = new Set(mk.dataset.fupMarcar === 'todos' ? fupImp.linhas.map(l => l.chaveImp) : []);
+  else return;
+  renderFornUp();
+});
+document.getElementById('fupConteudo').addEventListener('change', e => {
+  if(!fupImp) return;
+  const t = e.target;
+  if(t.dataset.fupSel !== undefined){ if(t.checked) fupImp.sel.add(t.dataset.fupSel); else fupImp.sel.delete(t.dataset.fupSel); }
+  else if(t.dataset.fupBase !== undefined) fupImp.escolhas[t.dataset.fupBase] = t.value;
+  else if(t.id === 'fupDia' && t.value) fupImp.dia = t.value;
+  else return;
+  renderFornUp();
+});
+document.getElementById('btnFupLancar').addEventListener('click', () => lancarFornUp());
+function lancarFornUp(){
+  if(!fupImp) return;
+  const f = fornecedores.find(x => x.id === fupImp.fornId);
+  if(!f) return;
+  const { itens, pendentes } = resumoFornUp(f);
+  if(!itens.length || pendentes) return;
+  const dia = fupImp.dia;
+  garantirRascunho(f, dia);
+  f.upMapa = { ...(f.upMapa || {}) };
+  f.upPedidos = { ...(f.upPedidos || {}) };
+  let pares = 0;
+  itens.forEach(({ l, prod }) => {
+    // Recalcula depois de cada item: a cor/tamanho novo já entrou no cadastro.
+    const vr = variacaoNoProdutoUp(prod, l.v);
+    if(vr.novaCor) prod.cores = [...(prod.cores || []), { nome: vr.novaCor.replace(/\|/g, ' ') }];
+    if(vr.novoTam) prod.variacoes = [...(prod.variacoes || []), vr.novoTam];
+    const vf = variacaoNoProdutoUp(prod, l.v);
+    const item = (f.rascunhos[dia] || {})[prod.id];
+    const atual = vf.chave === null ? ((item && item.qtd) || 0) : ((item && item.variacoes && item.variacoes[vf.chave]) || 0);
+    definirQtdForn(f, prod, dia, atual + l.qtd, vf.chave, 'rascunhos');
+    f.upPedidos[l.chaveImp] = dia;
+    pares += l.qtd;
+  });
+  Object.entries(fupImp.escolhas).forEach(([b, v]) => { if(v) f.upMapa[b] = v; });
+  limparRascunhoSeIgual(f, dia);
+  saveFornecedores(true);
+  fecharOverlay('overlayFornUpseller');
+  fornAtivoId = f.id;
+  fornDia = dia;
+  fupImp = null;
+  abrirAbaForn('pedidos');
+  mostrarToastForn(`📦 ${pares} ${pares === 1 ? 'par entrou' : 'pares entraram'} no pedido de ${rotuloDia(dia)}. Confira e toque em Confirmar pedido.`, true);
+  abrirPrintDia(f);
+}
 
 // ---------- Eventos da página ----------
 document.getElementById('vendAbas').addEventListener('click', e => {
