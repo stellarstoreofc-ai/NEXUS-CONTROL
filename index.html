@@ -556,6 +556,24 @@
   .vend-totais strong.neg,.vend-un b.neg,.neg{color:var(--red) !important;}
   .pos{color:var(--green);}
   .vend-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .vup-arquivo{display:block;position:relative;border:2px dashed var(--border);border-radius:12px;padding:18px;text-align:center;cursor:pointer;margin-bottom:14px;background:var(--surface);}
+  .vup-arquivo.arrastando,.vup-arquivo:hover{border-color:var(--accent, #2563eb);}
+  .vup-arquivo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;}
+  .vup-bloco{margin:0 0 16px;}
+  .vup-bloco h3{font-size:15px;margin:0 0 8px;}
+  .vup-linha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+  .vup-linha .sub{font-size:12px;opacity:.7;}
+  .vup-linha select{width:100%;padding:7px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--surface);}
+  .vup-linha.pendente select{border-color:#e11d48;}
+  .vup-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px;}
+  .vup-resumo div{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;}
+  .vup-resumo span{display:block;font-size:12px;opacity:.7;}
+  .vup-resumo strong{font-size:17px;}
+  .vup-tabela{width:100%;border-collapse:collapse;font-size:14px;}
+  .vup-tabela th,.vup-tabela td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:right;}
+  .vup-tabela th:first-child,.vup-tabela td:first-child{text-align:left;}
+  .vup-aviso{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;}
+  @media (max-width:640px){ .vup-linha{grid-template-columns:1fr;} }
   .vend-acoes input[type=search]{flex:1;min-width:180px;border:1px solid var(--border);border-radius:10px;padding:9px 12px;font:inherit;background:var(--surface);}
   .vend-avulsos{margin-bottom:14px;}
   .vend-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start;}
@@ -1766,6 +1784,25 @@
   </div>
 </div>
 
+<div class="overlay" id="overlayVendUpseller">
+  <div class="modal" style="max-width:820px;">
+    <div class="modal-header">
+      <h2>📥 Importar pedidos do UpSeller</h2>
+      <button type="button" class="modal-close-x" data-fechar="overlayVendUpseller" aria-label="Fechar">✕</button>
+    </div>
+    <p class="field-hint" style="margin:0 0 12px;">No UpSeller: <strong>Pedidos → Exportar</strong>. Solte aqui o arquivo (.xlsx ou .csv). Cada pedido entra no dia em que foi pago, com o preço em que vendeu de verdade. Pedido já importado não conta duas vezes.</p>
+    <label class="vup-arquivo">
+      <input type="file" id="vupArquivo" accept=".xlsx,.xls,.csv">
+      <span id="vupArquivoTxt">📂 Escolher ou soltar o arquivo exportado</span>
+    </label>
+    <div id="vupConteudo"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" data-fechar="overlayVendUpseller">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnVupLancar" disabled>Lançar pedidos</button>
+    </div>
+  </div>
+</div>
+
 <div class="overlay" id="overlayVendAvulsa">
   <div class="modal">
     <div class="modal-header">
@@ -2138,7 +2175,16 @@ let colunaFornecedoresOk = false;
 // Vendas e lucro (ver "VENDAS E LUCRO" mais abaixo). Coluna nova "vendas",
 // com a mesma trava da coluna de fornecedores.
 // Nome genérico de propósito: cada login renomeia as próprias lojas.
-const vendasVazio = () => ({ lojas: [{ id: 'principal', nome: 'Empresa 1' }], produtos: [], dias: {}, meses: {} });
+const vendasVazio = () => ({ lojas: [{ id: 'principal', nome: 'Empresa 1' }], produtos: [], dias: {}, meses: {}, upseller: upsellerVazio() });
+// Importação do UpSeller: mapa "loja|SKU base" → produto de Vendas (ou
+// 'ignorar'), mapa "loja do UpSeller" → loja daqui, e os pedidos já lançados
+// (chave = nº do pedido|SKU|variação) pra reimportar sem duplicar.
+const upsellerVazio = () => ({ mapa: {}, lojas: {}, pedidos: {} });
+function normalizarUpseller(u){
+  u = u && typeof u === 'object' && !Array.isArray(u) ? u : {};
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
+  return { mapa: obj(u.mapa), lojas: obj(u.lojas), pedidos: obj(u.pedidos) };
+}
 function normalizarVendas(v){
   v = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   // Versão anterior gravava 'Estelar' como nome padrão em qualquer login.
@@ -2149,7 +2195,8 @@ function normalizarVendas(v){
     lojas: Array.isArray(v.lojas) && v.lojas.some(l => l.id === 'principal') ? v.lojas : [{ id: 'principal', nome: 'Empresa 1' }, ...(Array.isArray(v.lojas) ? v.lojas : [])],
     produtos: Array.isArray(v.produtos) ? v.produtos : [],
     dias: v.dias && typeof v.dias === 'object' ? v.dias : {},
-    meses: v.meses && typeof v.meses === 'object' ? v.meses : {}
+    meses: v.meses && typeof v.meses === 'object' ? v.meses : {},
+    upseller: normalizarUpseller(v.upseller)
   };
 }
 let vendas = vendasVazio();
@@ -7527,6 +7574,7 @@ function htmlVendasDia(){
     </div>
     <div class="vend-acoes">
       <input type="search" id="vendBusca" placeholder="🔎 Buscar produto..." autocomplete="off">
+      <button type="button" class="btn btn-primary btn-sm" data-acao="importar-upseller">📥 Importar pedidos do UpSeller</button>
       <button type="button" class="btn btn-outline btn-sm" data-acao="avulsa">⚡ Venda avulsa / total do dia</button>
       <button type="button" class="btn btn-outline btn-sm" data-acao="puxar-calc">⬇️ Puxar da calculadora</button>
       <button type="button" class="btn btn-primary btn-sm" data-acao="novo-produto">＋ Produto</button>
@@ -7849,6 +7897,340 @@ document.getElementById('formVendAvulsa').addEventListener('submit', e => {
   mostrarToastForn(`⚡ Lançado${(vendas.lojas || []).length > 1 ? ` em ${nomeLoja(loja)}` : ''}: lucro ${fmt(lucro)}.`);
 });
 
+// ---------- Importar pedidos do UpSeller ----------
+// Lê a planilha de Pedidos → Exportar do UpSeller, liga cada SKU a um produto
+// de Vendas (uma vez; fica em vendas.upseller.mapa) e lança cada pedido no dia
+// do pagamento, com o preço real. O lucro usa as taxas reais do pedido quando
+// a planilha traz comissão e frete (Mercado Livre); senão, as da calculadora
+// no preço em que vendeu. Os pedidos lançados ficam em vendas.upseller.pedidos.
+let sheetJsPromise = null;
+function carregarSheetJs(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  if(!sheetJsPromise) sheetJsPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = () => resolve(window.XLSX);
+    s.onerror = () => { sheetJsPromise = null; reject(new Error('Não consegui carregar o leitor de planilhas. Confira a internet e tente de novo.')); };
+    document.head.appendChild(s);
+  });
+  return sheetJsPromise;
+}
+const normTxtUp = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Títulos das colunas, já normalizados (sem acento/símbolo).
+const COLUNAS_UPSELLER = {
+  pedido: /^n? ?de pedido$/,
+  plataforma: /^plataformas?$/,
+  lojaUp: /^nome da loja/,
+  estado: /^estado do pedido$/,
+  pagamento: /^hora do pagamento$/,
+  horaPedido: /^hora do pedido$/,
+  totalProdutos: /^valor total de produtos$/,
+  descontos: /^descontos e cupons$/,
+  comissao: /^comiss\w* total$/,
+  frete: /^total de frete$/,
+  posVenda: /^p\w* venda/,
+  sku: /^sku$/,
+  variacao: /^varia/,
+  anuncio: /^nome do an/,
+  precoProduto: /^pre\w* de produto$/,
+  qtd: /^qtd/
+};
+function numUp(v){
+  if(typeof v === 'number') return v;
+  const s = String(v ?? '').replace(/[^\d,.\-]/g, '');
+  if(!s) return 0;
+  const n = s.includes(',') ? parseFloat(s.replace(/\./g, '').replace(',', '.')) : parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+function diaUp(v, XLSX){
+  if(typeof v === 'number' && XLSX) return XLSX.SSF.format('yyyy-mm-dd', v);
+  const s = String(v || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+}
+function platDoUpseller(nome){
+  const n = normTxtUp(nome);
+  if(n.includes('shopee')) return 'shopee';
+  if(n.includes('mercado') || n === 'ml') return 'ml';
+  if(n.includes('tiktok')) return 'tiktok';
+  if(n.includes('shein')) return 'shein';
+  return '';
+}
+// "R-FOLHA BRILHO-Prata-40" + variação "Prata,40" → "R-FOLHA BRILHO": tira do
+// fim do SKU os pedaços que são cor/tamanho (os da variação, ou só número).
+function skuBaseUp(sku, variacao, anuncio){
+  const tokens = new Set(String(variacao || '').split(/[,;]/).map(t => normTxtUp(t).replace(/ br$/, '')).filter(Boolean));
+  const partes = String(sku || '').split('-').map(s => s.trim()).filter(Boolean);
+  while(partes.length > 1){
+    const ult = normTxtUp(partes[partes.length - 1]).replace(/ br$/, '');
+    if(tokens.has(ult) || /^\d+( \d+)?$/.test(ult)) partes.pop(); else break;
+  }
+  const base = partes.join('-').trim();
+  return (base || String(anuncio || '').trim() || 'SEM SKU').toUpperCase();
+}
+async function lerPlanilhaUpseller(arquivo){
+  const XLSX = await carregarSheetJs();
+  const wb = XLSX.read(await arquivo.arrayBuffer(), { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const linhas = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+  if(linhas.length < 2) throw new Error('A planilha está vazia.');
+  const titulos = linhas[0].map(normTxtUp);
+  const col = {};
+  Object.entries(COLUNAS_UPSELLER).forEach(([k, re]) => { col[k] = titulos.findIndex(t => re.test(t)); });
+  const faltando = ['pedido', 'plataforma', 'sku', 'precoProduto'].filter(k => col[k] < 0);
+  if(faltando.length) throw new Error('Essa planilha não parece a exportação de Pedidos do UpSeller (faltam colunas como Nº de Pedido, Plataformas, SKU e Preço de Produto).');
+  const val = (r, k) => col[k] >= 0 ? r[col[k]] : '';
+  const brutas = linhas.slice(1).filter(r => String(val(r, 'pedido')).trim()).map(r => {
+    const qtd = Math.max(1, Math.round(numUp(val(r, 'qtd')) || 1));
+    const estado = normTxtUp(val(r, 'estado'));
+    return {
+      pedido: String(val(r, 'pedido')).trim(),
+      plat: platDoUpseller(val(r, 'plataforma')),
+      platNome: String(val(r, 'plataforma')).trim(),
+      lojaUp: String(val(r, 'lojaUp')).trim() || String(val(r, 'plataforma')).trim(),
+      dia: diaUp(val(r, 'pagamento'), XLSX) || diaUp(val(r, 'horaPedido'), XLSX),
+      sku: String(val(r, 'sku')).trim(),
+      variacao: String(val(r, 'variacao')).trim(),
+      anuncio: String(val(r, 'anuncio')).trim(),
+      qtd,
+      bruto: numUp(val(r, 'precoProduto')) * qtd,
+      totalProdutos: numUp(val(r, 'totalProdutos')),
+      descontos: numUp(val(r, 'descontos')),
+      comissaoTxt: String(val(r, 'comissao')).trim(),
+      freteTxt: String(val(r, 'frete')).trim(),
+      cancelado: estado.includes('cancel') || estado.includes('devolv') || !!String(val(r, 'posVenda')).trim()
+    };
+  });
+  // Desconto, comissão e frete são do pedido inteiro: rateia pelas linhas.
+  const porPedido = {};
+  brutas.forEach(l => { (porPedido[l.pedido] = porPedido[l.pedido] || []).push(l); });
+  Object.values(porPedido).forEach(ls => {
+    const somaBruto = ls.reduce((s, l) => s + l.bruto, 0);
+    ls.forEach(l => {
+      const parte = somaBruto > 0 ? l.bruto / somaBruto : 1 / ls.length;
+      const bruto = ls.length === 1 && l.totalProdutos > 0 ? l.totalProdutos : l.bruto;
+      l.venda = Math.max(0, bruto + l.descontos * parte);
+      l.taxasReais = l.comissaoTxt !== '' && l.freteTxt !== '' ? { comissao: Math.abs(numUp(l.comissaoTxt)) * parte, frete: Math.abs(numUp(l.freteTxt)) * parte } : null;
+      l.base = skuBaseUp(l.sku, l.variacao, l.anuncio);
+      l.chaveImp = `${l.pedido}|${l.sku}|${l.variacao}`;
+    });
+  });
+  return brutas;
+}
+// Lucro de UMA peça vendida a "preco" nessa plataforma.
+function lucroUnitarioUpseller(vp, plat, preco, taxas){
+  const pctFixos = (configPrecificacao.imposto || 0) + (configPrecificacao.comissaoAfiliado || 0) + (configPrecificacao.gerenciamento || 0);
+  const calc = calcDoVendProduto(vp);
+  if(!calc){
+    const v = valoresPlataforma(vp, plat);
+    if(!(v.preco > 0) && !v.lucro) return { lucro: 0, origem: 'sem' };
+    return { lucro: v.preco > 0 ? v.lucro + (preco - v.preco) * (1 - pctFixos / 100) : v.lucro, origem: 'tabela' };
+  }
+  // Cópia do produto da calculadora com o preço real (a Shein já vem com o
+  // preço final, então sem desconto em cima). Nada é gravado no produto.
+  const copia = { ...calc, precosPorMarketplace: { ...(calc.precosPorMarketplace || {}) }, descontoShein: 0 };
+  definirPrecoMarketplace(copia, plat, preco);
+  const campos = camposParaMarketplace(copia, plat);
+  if(taxas){
+    const custos = custoFixoTotalProduto(campos) - (campos.taxaFixaMarketplace || 0);
+    return { lucro: preco - taxas.comissao - taxas.frete - custos - preco * pctFixos / 100, origem: 'real' };
+  }
+  return { lucro: resultadoProduto(campos).lucro, origem: 'calc' };
+}
+const r4 = v => Math.round(v * 10000) / 10000;
+let impUp = null;   // { arquivo, linhas, lojas: {lojaUp: lojaId}, escolhas: {"loja|base": prodId|'ignorar'|''} }
+
+function lojaAppUp(lojaUp){ return impUp.lojas[lojaUp] || LOJA_PRINCIPAL; }
+function chaveMapaUp(loja, base){ return `${loja}|${base}`; }
+// Sugere o produto que divide pelo menos 2 palavras "de verdade" com o
+// SKU/anúncio (rasteira, feminina, sandália... não contam) e sem empate —
+// na dúvida deixa em branco, pra pessoa escolher.
+const PALAVRAS_COMUNS_UP = new Set(['rasteira', 'rasteirinha', 'sandalia', 'feminina', 'feminino', 'masculino', 'masculina', 'infantil', 'tenis', 'chinelo', 'menina', 'menino', 'com', 'para', 'confortavel', 'casual', 'moda', 'verao', 'macio', 'leve', 'bico', 'quadrado', 'tiras', 'finas', 'elegante', 'luxo', 'dia']);
+function sugerirProdutoUp(loja, l){
+  const palavras = new Set(normTxtUp(`${l.base} ${l.anuncio}`).split(' ').filter(p => p.length >= 3 && !/^\d+$/.test(p) && !PALAVRAS_COMUNS_UP.has(p)));
+  const notas = produtosDaLoja(loja).map(p => ({ id: p.id, n: new Set(normTxtUp(p.nome).split(' ').filter(x => palavras.has(x))).size })).sort((a, b) => b.n - a.n);
+  if(!notas.length || notas[0].n < 2 || (notas[1] && notas[1].n === notas[0].n)) return '';
+  return notas[0].id;
+}
+// Situação de cada linha com as escolhas atuais do modal.
+function avaliarImportUp(){
+  const up = vendas.upseller;
+  return impUp.linhas.map(l => {
+    const loja = lojaAppUp(l.lojaUp);
+    const escolha = impUp.escolhas[chaveMapaUp(loja, l.base)] || '';
+    let status = 'ok', lucro = 0, origem = '';
+    if(up.pedidos[l.chaveImp]) status = 'repetido';
+    else if(l.cancelado) status = 'cancelado';
+    else if(!l.plat) status = 'semplat';
+    else if(!l.dia) status = 'semdata';
+    else if(escolha === 'ignorar') status = 'ignorado';
+    else if(!escolha || !vendProduto(escolha)) status = 'pendente';
+    else {
+      const unit = l.venda / l.qtd;
+      const taxasUnit = l.taxasReais ? { comissao: l.taxasReais.comissao / l.qtd, frete: l.taxasReais.frete / l.qtd } : null;
+      const r = lucroUnitarioUpseller(vendProduto(escolha), l.plat, unit, taxasUnit);
+      lucro = r.lucro * l.qtd; origem = r.origem;
+    }
+    return { ...l, loja, escolha, status, lucro, origem };
+  });
+}
+
+function htmlImportUp(){
+  const av = avaliarImportUp();
+  const lojasApp = vendas.lojas || [];
+  const lojasUp = [...new Set(impUp.linhas.map(l => l.lojaUp))];
+  const conta = s => av.filter(l => l.status === s).length;
+  const ok = av.filter(l => l.status === 'ok');
+  const novos = av.filter(l => !['repetido', 'cancelado'].includes(l.status));
+  // Um grupo por loja + SKU base que ainda tem pedido novo.
+  const grupos = {};
+  novos.filter(l => l.plat && l.dia).forEach(l => {
+    const k = chaveMapaUp(l.loja, l.base);
+    const g = grupos[k] = grupos[k] || { k, loja: l.loja, base: l.base, anuncio: l.anuncio, pecas: 0, plats: new Set(), escolha: l.escolha };
+    g.pecas += l.qtd; g.plats.add(l.plat);
+  });
+  const listaGrupos = Object.values(grupos).sort((a, b) => (a.escolha ? 1 : 0) - (b.escolha ? 1 : 0) || b.pecas - a.pecas);
+  const porDia = {};
+  ok.forEach(l => {
+    const d = porDia[l.dia] = porDia[l.dia] || { pecas: 0, vendido: 0, lucro: 0 };
+    d.pecas += l.qtd; d.vendido += l.venda; d.lucro += l.lucro;
+  });
+  const tot = ok.reduce((s, l) => ({ pecas: s.pecas + l.qtd, vendido: s.vendido + l.venda, lucro: s.lucro + l.lucro }), { pecas: 0, vendido: 0, lucro: 0 });
+  const origens = { real: 'taxas reais do pedido', calc: 'taxas da calculadora', tabela: 'lucro cadastrado no produto' };
+  const usadas = [...new Set(ok.map(l => l.origem))].map(o => origens[o]).filter(Boolean);
+  const pend = conta('pendente');
+  const semLucro = [...new Set(ok.filter(l => l.origem === 'sem').map(l => `${vendProduto(l.escolha).nome} (${labelPlataforma(l.plat)})`))];
+  return `
+    <div class="vup-resumo">
+      <div><span>Pedidos novos</span><strong>${ok.length}</strong></div>
+      <div><span>Vendido</span><strong>${fmt(r2f(tot.vendido))}</strong></div>
+      <div><span>Lucro</span><strong class="${tot.lucro < 0 ? 'neg' : 'pos'}">${fmt(r2f(tot.lucro))}</strong></div>
+      <div><span>Já importados antes</span><strong>${conta('repetido')}</strong></div>
+      ${conta('cancelado') ? `<div><span>Cancelados (fora)</span><strong>${conta('cancelado')}</strong></div>` : ''}
+      ${conta('ignorado') ? `<div><span>Ignorados</span><strong>${conta('ignorado')}</strong></div>` : ''}
+    </div>
+    ${semLucro.length ? `<div class="vup-aviso">⚠️ Sem lucro cadastrado, entram com lucro R$ 0: ${semLucro.map(escapeHtml).join(', ')}. Ligue o produto à calculadora (ou cadastre o lucro dessa plataforma no ✏️) antes de importar.</div>` : ''}
+    ${pend ? `<div class="vup-aviso">⚠️ ${pend} ${pend === 1 ? 'pedido ainda não tem' : 'pedidos ainda não têm'} produto. Escolha abaixo (só na primeira vez) ou marque "ignorar". Os que ficarem sem produto não entram agora e aparecem de novo na próxima importação.</div>` : ''}
+    ${conta('semplat') || conta('semdata') ? `<div class="vup-aviso">${conta('semplat') ? `${conta('semplat')} pedido(s) de plataforma que o app não conhece. ` : ''}${conta('semdata') ? `${conta('semdata')} pedido(s) sem data de pagamento.` : ''} Esses ficam de fora.</div>` : ''}
+    ${lojasApp.length > 1 ? `<div class="vup-bloco"><h3>🏪 Cada loja do UpSeller vai para qual loja daqui?</h3>
+      ${lojasUp.map(lu => `<div class="vup-linha"><div><strong>${escapeHtml(lu)}</strong></div>
+        <select data-vup-loja="${escapeHtml(lu)}">${lojasApp.map(la => `<option value="${la.id}"${la.id === lojaAppUp(lu) ? ' selected' : ''}>${escapeHtml(la.nome)}</option>`).join('')}</select></div>`).join('')}
+    </div>` : ''}
+    ${listaGrupos.length ? `<div class="vup-bloco"><h3>🔗 Qual produto é cada SKU?</h3>
+      ${listaGrupos.map(g => `<div class="vup-linha${g.escolha ? '' : ' pendente'}">
+        <div><strong>${escapeHtml(g.base)}</strong>
+          <div class="sub">${escapeHtml(g.anuncio).slice(0, 90)}</div>
+          <div class="sub">${g.pecas} ${g.pecas === 1 ? 'peça' : 'peças'} · ${[...g.plats].map(labelPlataforma).join(', ')}${lojasApp.length > 1 ? ` · ${escapeHtml(nomeLoja(g.loja))}` : ''}</div></div>
+        <select data-vup-map="${escapeHtml(g.k)}">
+          <option value="">— escolha o produto —</option>
+          ${produtosDaLoja(g.loja).map(p => `<option value="${p.id}"${p.id === g.escolha ? ' selected' : ''}>${escapeHtml(p.nome)}${p.calcId ? ' 🔗' : ''}</option>`).join('')}
+          <option value="ignorar"${g.escolha === 'ignorar' ? ' selected' : ''}>🚫 Ignorar (não lançar)</option>
+        </select>
+      </div>`).join('')}
+    </div>` : ''}
+    ${ok.length ? `<div class="vup-bloco"><h3>📅 O que vai ser lançado</h3>
+      <table class="vup-tabela"><thead><tr><th>Dia</th><th>Peças</th><th>Vendido</th><th>Lucro</th></tr></thead><tbody>
+      ${Object.keys(porDia).sort().map(d => `<tr><td>${formatDate(d)}</td><td>${porDia[d].pecas}</td><td>${fmt(r2f(porDia[d].vendido))}</td><td class="${porDia[d].lucro < 0 ? 'neg' : ''}">${fmt(r2f(porDia[d].lucro))}</td></tr>`).join('')}
+      </tbody></table>
+      <p class="field-hint" style="margin-top:8px;">Lucro calculado com: ${usadas.join(' e ')}. Mesmos custos da calculadora (produto, embalagem, custo fixo, imposto e gerenciamento).</p>
+    </div>` : (!pend ? `<p class="forn-hist-vazio">Nenhum pedido novo para lançar nesse arquivo. ✅</p>` : '')}`;
+}
+function renderImportUp(){
+  document.getElementById('vupConteudo').innerHTML = impUp ? htmlImportUp() : '';
+  const n = impUp ? avaliarImportUp().filter(l => l.status === 'ok' || l.status === 'ignorado').length : 0;
+  const ok = impUp ? avaliarImportUp().filter(l => l.status === 'ok').length : 0;
+  const btn = document.getElementById('btnVupLancar');
+  btn.disabled = !n;
+  btn.textContent = ok ? `Lançar ${ok} ${ok === 1 ? 'pedido' : 'pedidos'}` : (n ? 'Salvar escolhas' : 'Lançar pedidos');
+}
+function abrirModalUpseller(){
+  impUp = null;
+  document.getElementById('vupArquivo').value = '';
+  document.getElementById('vupArquivoTxt').textContent = '📂 Escolher ou soltar o arquivo exportado';
+  renderImportUp();
+  abrirOverlay('overlayVendUpseller');
+}
+async function carregarArquivoUp(arquivo){
+  if(!arquivo) return;
+  const txt = document.getElementById('vupArquivoTxt');
+  txt.textContent = `⏳ Lendo ${arquivo.name}...`;
+  try{
+    const linhas = await lerPlanilhaUpseller(arquivo);
+    const up = vendas.upseller;
+    impUp = { arquivo: arquivo.name, linhas, lojas: {}, escolhas: {} };
+    linhas.forEach(l => { if(!(l.lojaUp in impUp.lojas)) impUp.lojas[l.lojaUp] = (vendas.lojas || []).some(x => x.id === up.lojas[l.lojaUp]) ? up.lojas[l.lojaUp] : LOJA_PRINCIPAL; });
+    preencherEscolhasUp();
+    txt.textContent = `📄 ${arquivo.name} · ${linhas.length} ${linhas.length === 1 ? 'linha' : 'linhas'} (toque para trocar o arquivo)`;
+  } catch(err){
+    impUp = null;
+    txt.textContent = '📂 Escolher ou soltar o arquivo exportado';
+    alert(err.message || 'Não consegui ler esse arquivo.');
+  }
+  renderImportUp();
+}
+// Para cada loja + SKU: o que já foi ligado antes, senão uma sugestão.
+function preencherEscolhasUp(){
+  const up = vendas.upseller;
+  impUp.linhas.forEach(l => {
+    const loja = lojaAppUp(l.lojaUp);
+    const k = chaveMapaUp(loja, l.base);
+    if(k in impUp.escolhas) return;
+    const salvo = up.mapa[k];
+    impUp.escolhas[k] = salvo && (salvo === 'ignorar' || vendProduto(salvo)) ? salvo : sugerirProdutoUp(loja, l);
+  });
+}
+document.getElementById('vupArquivo').addEventListener('change', e => carregarArquivoUp(e.target.files[0]));
+(() => {
+  const area = document.querySelector('.vup-arquivo');
+  ['dragenter', 'dragover'].forEach(ev => area.addEventListener(ev, () => area.classList.add('arrastando')));
+  ['dragleave', 'drop'].forEach(ev => area.addEventListener(ev, () => area.classList.remove('arrastando')));
+})();
+document.getElementById('vupConteudo').addEventListener('change', e => {
+  const t = e.target;
+  if(!impUp) return;
+  if(t.dataset.vupLoja !== undefined){ impUp.lojas[t.dataset.vupLoja] = t.value; preencherEscolhasUp(); }
+  else if(t.dataset.vupMap !== undefined) impUp.escolhas[t.dataset.vupMap] = t.value;
+  else return;
+  renderImportUp();
+});
+document.getElementById('btnVupLancar').addEventListener('click', () => {
+  if(!impUp) return;
+  const up = vendas.upseller;
+  const av = avaliarImportUp();
+  let lancados = 0, lucroTotal = 0, ultimoDia = null;
+  av.forEach(l => {
+    if(l.status === 'ignorado'){ up.pedidos[l.chaveImp] = { d: l.dia, ign: 1 }; return; }
+    if(l.status !== 'ok') return;
+    const vp = vendProduto(l.escolha);
+    if(!(vp.plataformas || {})[l.plat]) vp.plataformas = { ...(vp.plataformas || {}), [l.plat]: {} };
+    const dia = garantirDiaVendas(l.dia);
+    const chave = chaveItemVenda(vp.id, l.plat, l.loja);
+    const atual = dia.itens[chave];
+    if(atual){
+      const q = atual.qtd + l.qtd;
+      atual.preco = r4((atual.qtd * atual.preco + l.venda) / q);
+      atual.lucro = r4((atual.qtd * atual.lucro + l.lucro) / q);
+      atual.qtd = q;
+    } else {
+      dia.itens[chave] = { qtd: l.qtd, preco: r4(l.venda / l.qtd), lucro: r4(l.lucro / l.qtd), nome: vp.nome, plat: l.plat, prodId: vp.id, ...(l.loja !== LOJA_PRINCIPAL ? { loja: l.loja } : {}) };
+    }
+    up.pedidos[l.chaveImp] = { d: l.dia, k: chave, q: l.qtd, v: r2f(l.venda), l: r2f(l.lucro) };
+    lancados++; lucroTotal += l.lucro;
+    if(!ultimoDia || l.dia > ultimoDia) ultimoDia = l.dia;
+  });
+  // Guarda as ligações (inclusive "ignorar") e as lojas para as próximas vezes.
+  Object.entries(impUp.escolhas).forEach(([k, v]) => { if(v) up.mapa[k] = v; });
+  Object.entries(impUp.lojas).forEach(([k, v]) => { up.lojas[k] = v; });
+  saveVendas(true);
+  fecharOverlay('overlayVendUpseller');
+  if(ultimoDia){ vendDia = ultimoDia; vendAba = 'dia'; }
+  impUp = null;
+  renderVendas();
+  mostrarToastForn(lancados ? `📥 ${lancados} ${lancados === 1 ? 'pedido lançado' : 'pedidos lançados'} · lucro ${fmt(r2f(lucroTotal))}` : '📥 Escolhas salvas.', lancados > 0);
+});
+
 // ---------- Eventos da página ----------
 document.getElementById('vendAbas').addEventListener('click', e => {
   const t = e.target.closest('.tab[data-aba]');
@@ -7873,6 +8255,7 @@ paginaVendas.addEventListener('click', e => {
   if(acao === 'editar-produto') return abrirModalVendProduto(vendProduto(btn.dataset.prod));
   if(acao === 'puxar-calc') return abrirModalPuxarCalc();
   if(acao === 'avulsa') return abrirModalAvulsa();
+  if(acao === 'importar-upseller') return abrirModalUpseller();
   if(acao === 'loja'){ salvarEstadoAtual(); vendLoja = btn.dataset.loja; renderVendas(); empilharEstado(); return; }
   if(acao === 'nova-loja') return novaLojaVenda();
   if(acao === 'renomear-loja') return renomearLojaVenda();
