@@ -556,6 +556,12 @@
   .vend-totais strong.neg,.vend-un b.neg,.neg{color:var(--red) !important;}
   .pos{color:var(--green);}
   .vend-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .vend-tutorial{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14px;line-height:1.5;}
+  .vend-tutorial summary{cursor:pointer;font-weight:600;}
+  .vend-tutorial ol{margin:10px 0 6px;padding-left:20px;}
+  .vend-tutorial li{margin-bottom:6px;}
+  .vend-tutorial ul{margin:4px 0 0;padding-left:18px;}
+  .vend-tutorial-dica{margin:6px 0 2px;opacity:.85;}
   .vup-arquivo{display:block;position:relative;border:2px dashed var(--border);border-radius:12px;padding:18px;text-align:center;cursor:pointer;margin-bottom:14px;background:var(--surface);}
   .vup-arquivo.arrastando,.vup-arquivo:hover{border-color:var(--accent, #2563eb);}
   .vup-arquivo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;}
@@ -1413,6 +1419,21 @@
           <button type="button" class="tab active" data-aba="dia">🛒 Lançar vendas do dia</button>
           <button type="button" class="tab" data-aba="mes">📅 Fechamento do mês</button>
         </div>
+        <details class="vend-tutorial" id="vendTutorial">
+          <summary>❓ Como controlar o lucro aqui (leva 1 minuto)</summary>
+          <ol>
+            <li><strong>Cadastre os produtos uma vez.</strong> Use <strong>⬇️ Puxar da calculadora</strong> (o lucro já sai com as taxas de cada marketplace) ou <strong>＋ Produto</strong> para digitar preço e lucro à mão.</li>
+            <li><strong>Todo dia, lance as vendas.</strong>
+              <ul>
+                <li><strong>Automático:</strong> no UpSeller, vá em <em>Pedidos → Exportar</em>. Aqui, toque em <strong>📥 Importar pedidos do UpSeller</strong>, solte o arquivo, escolha o dia e confirme. Na primeira vez você diz qual produto é cada SKU; depois ele lembra sozinho.</li>
+                <li><strong>À mão:</strong> use o <strong>+</strong> e o <strong>−</strong> de cada produto, na plataforma em que vendeu.</li>
+                <li>Vendeu algo sem cadastro? <strong>⚡ Venda avulsa</strong>.</li>
+              </ul>
+            </li>
+            <li><strong>No fim do mês</strong>, abra <strong>📅 Fechamento do mês</strong> e digite quanto gastou em anúncios e devoluções. Pronto: aparece o lucro líquido do mês.</li>
+          </ol>
+          <p class="vend-tutorial-dica">💡 Importou errado? Em <strong>📥 Importar pedidos do UpSeller</strong> tem <strong>↩️ Desfazer</strong> em cada importação. Pedido já importado nunca conta duas vezes.</p>
+        </details>
         <div id="vendConteudo"></div>
       </section>
 
@@ -7518,6 +7539,10 @@ function renderVendas(){
   if(!colunaVendasOk){ el.innerHTML = avisoColunaVendas(); return; }
   if(!vendDia) vendDia = hojeLocal();
   if(!vendMes) vendMes = hojeLocal().slice(0, 7);
+  // Tutorial: aberto enquanto a loja não tem produto; depois, fechado (a
+  // pessoa abre quando quiser). Só abre sozinho, nunca fecha o que ela abriu.
+  const tut = document.getElementById('vendTutorial');
+  if(tut && !produtosDaLoja(vendLoja === 'todas' ? LOJA_PRINCIPAL : vendLoja).length) tut.open = true;
   el.innerHTML = vendAba === 'mes' ? htmlVendasMes() : htmlVendasDia();
   if(vendAba === 'dia') aplicarBuscaVendas();
 }
