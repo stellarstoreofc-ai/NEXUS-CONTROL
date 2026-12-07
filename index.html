@@ -659,6 +659,11 @@
   .vup-lojas summary::-webkit-details-marker{display:none;}
   .vup-lojas summary span{color:var(--accent);font-weight:700;margin-left:6px;text-decoration:underline;}
   .vup-lojas[open] summary{margin-bottom:6px;}
+  .forn-pedido-todos{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;cursor:pointer;margin:0 0 14px;padding:16px 20px;border:0;border-radius:16px;color:#fff;background:linear-gradient(135deg,#2563eb,#0f2254);box-shadow:0 6px 18px rgba(37,99,235,.28);transition:.15s;}
+  .forn-pedido-todos:hover{transform:translateY(-1px);filter:brightness(1.08);}
+  .forn-pedido-todos .ic{font-size:30px;}
+  .forn-pedido-todos strong{display:block;font-size:18px;}
+  .forn-pedido-todos small{font-size:13px;opacity:.85;}
   .fup-forns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;}
   .fup-lista{max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:12px;}
   .fup-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);cursor:pointer;font-size:14px;}
@@ -1538,6 +1543,10 @@
           <button type="button" class="tab" data-aba="pedidos">📦 Fazer pedido</button>
           <button type="button" class="tab" data-aba="nota">🧾 Nota</button>
         </div>
+        <button type="button" class="forn-pedido-todos" id="btnPedidoTodos" hidden>
+          <span class="ic">📥</span>
+          <span><strong>Fazer pedido de todos os fornecedores</strong><small>Solte o arquivo do UpSeller: separa sozinho para cada fornecedor</small></span>
+        </button>
         <div id="pedConteudo" hidden></div>
         <div id="notaConteudo" hidden></div>
         <div id="fornConteudo"></div>
@@ -5918,6 +5927,7 @@ function htmlCalendarioMes(f, ym){
 // Abre em Fechamento e pagamentos (o uso principal); "Fazer pedido" fica do lado.
 let fornAba = 'fechamento';
 function renderFornAba(){
+  document.getElementById('btnPedidoTodos').hidden = !colunaFornecedoresOk || fornecedores.length < 1;
   document.querySelectorAll('#fornAbas .tab').forEach(t => t.classList.toggle('active', t.dataset.aba === fornAba));
   document.getElementById('pedConteudo').hidden = fornAba !== 'pedidos';
   document.getElementById('fornConteudo').hidden = fornAba !== 'fechamento';
@@ -9044,6 +9054,13 @@ function htmlVendasDoForn(){
         ${conta('pendente') ? `<small class="alerta">⚠️ ${conta('pendente')} sem produto ligado em Vendas: ficam para depois (ligue uma vez em Vendas e lucro → Importar do UpSeller).</small>` : ''}</span>
     </label></div>`;
 }
+// Botão grande "Fazer pedido de todos os fornecedores" (entre as abas e os
+// fornecedores): abre o UpSeller já em "Todos — separar sozinho".
+document.getElementById('btnPedidoTodos').addEventListener('click', () => {
+  if(!fornecedores.length) return;
+  if(!fornecedorAtivo()) fornAtivoId = fornecedores[0].id;
+  abrirFornUpseller();
+});
 let fupOrigem = null;   // 'geral' quando aberto pela aba Geral (fica nela no fim)
 function abrirFornUpseller(origem = null){
   fupOrigem = origem;
