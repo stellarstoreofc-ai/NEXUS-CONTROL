@@ -9640,5 +9640,18 @@ const linkEhRecoverySenha = /type=recovery/.test(window.location.hash);
 })();
 </script>
 
+<script>
+// Faixa de aviso em qualquer endereço da Vercel que não seja o site real
+// (a versão de teste da branch "teste"). Os dados são os do Supabase de sempre.
+(() => {
+  const h = location.hostname;
+  if(h === 'nexuscontrols.vercel.app' || !h.endsWith('.vercel.app')) return;
+  const d = document.createElement('div');
+  d.textContent = '🧪 SITE DE TESTE — os dados são os mesmos da conta em que você entrar';
+  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#f97316;color:#fff;font:700 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px 10px;pointer-events:none;';
+  document.body.appendChild(d);
+  document.title = '🧪 TESTE · ' + document.title;
+})();
+</script>
 </body>
 </html>
