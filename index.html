@@ -619,6 +619,14 @@
   .vup-bloco h3{font-size:15px;margin:0 0 8px;}
   .vup-linha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
   .vup-linha .sub{font-size:12px;opacity:.7;}
+  .vup-linha.conferir{background:#fffbeb;border-radius:10px;padding:8px;}
+  .fup-conf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;}
+  .fup-tag-sug{font-size:12px;font-weight:800;color:#92400e;background:#fef3c7;border-radius:999px;padding:3px 9px;}
+  .fup-tag-ok{font-size:12px;font-weight:700;color:#065f46;}
+  .fup-prova{border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.45;}
+  .fup-prova.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;}
+  .fup-prova.erro{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;}
+  .fup-prova-aviso{margin-top:6px;font-weight:700;color:#92400e;}
   .vup-linha select{width:100%;padding:7px 8px;border:1px solid var(--border);border-radius:8px;font:inherit;background:var(--surface);}
   .vup-linha.pendente select{border-color:#e11d48;}
   .vup-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px;}
@@ -9003,7 +9011,23 @@ function comImpVendasDoForn(fn){
   const linhas = fupImp.linhas.filter(l => fupImp.sel.has(l.chaveImp)).map(({ v, ...l }) => l);
   impUp = { arquivo: fupImp.arquivo, linhas, lojas: {}, escolhas: {}, modoDia: 'fixo', diaFixo: fupImp.dia };
   linhas.forEach(l => { if(!(l.lojaUp in impUp.lojas)) impUp.lojas[l.lojaUp] = (vendas.lojas || []).some(x => x.id === up.lojas[l.lojaUp]) ? up.lojas[l.lojaUp] : LOJA_PRINCIPAL; });
-  try{ preencherEscolhasUp(); return fn(); } finally { impUp = salvo; }
+  try{
+    preencherEscolhasUp();
+    // Segurança: SKU que ainda não foi ligado em Vendas segue o produto que
+    // você confirmou no fornecedor (mesmo produto da calculadora); sem isso,
+    // fica pendente (não entra com palpite).
+    const fu = fornDoImpUp();
+    linhas.forEach(l => {
+      const loja = lojaAppUp(l.lojaUp);
+      const k = chaveMapaUp(loja, l.base);
+      if(up.mapa[k] === 'ignorar' || (up.mapa[k] && vendProduto(up.mapa[k]))) return;
+      const fp = fu && (fu.produtos || []).find(p => p.id === fupImp.escolhas[l.base]);
+      const calcId = fp && ((fp._p || fp).calcId);
+      const vp = calcId && vendas.produtos.find(p => p.calcId === calcId && lojaDe(p) === loja);
+      impUp.escolhas[k] = vp ? vp.id : '';
+    });
+    return fn();
+  } finally { impUp = salvo; }
 }
 function htmlVendasDoForn(){
   if(!colunaVendasOk) return '';
@@ -9073,7 +9097,19 @@ function fornDoImpUp(){
 function prepararFornUp(){
   const f = fornDoImpUp();
   fupImp.escolhas = {};
-  fupImp.linhas.forEach(l => { if(!(l.base in fupImp.escolhas)) fupImp.escolhas[l.base] = sugerirProdFornUp(f, l); });
+  // Como cada SKU foi ligado: 'salvo' (você já confirmou antes), 'sku' (SKU
+  // idêntico ao do cadastro) ou 'sugestao' (palpite: SKU parecido / nome) —
+  // sugestão trava o lançamento até você conferir (fupImp.conferidos).
+  fupImp.origem = {};
+  fupImp.conferidos = new Set();
+  fupImp.linhas.forEach(l => {
+    if(l.base in fupImp.escolhas) return;
+    const v = sugerirProdFornUp(f, l);
+    fupImp.escolhas[l.base] = v;
+    const salvo = (f.upMapa || {})[l.base];
+    const prod = (f.produtos || []).find(p => p.id === v);
+    fupImp.origem[l.base] = !v ? '' : salvo === v ? 'salvo' : prod && prod.sku && normTxtUp(prod.sku) === normTxtUp(l.base) ? 'sku' : 'sugestao';
+  });
   const ja = (f && f.upPedidos) || {};
   fupImp.sel = new Set(fupImp.linhas.filter(l => !ja[l.chaveImp] && fupImp.escolhas[l.base] !== 'ignorar').map(l => l.chaveImp));
 }
@@ -9102,6 +9138,8 @@ function renderFornUp(){
   const ddmm = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
   const bases = [...new Set(fupImp.linhas.filter(l => fupImp.sel.has(l.chaveImp)).map(l => l.base))];
   const semProd = bases.filter(b => !fupImp.escolhas[b] || (fupImp.escolhas[b] !== 'ignorar' && !(f.produtos || []).some(p => p.id === fupImp.escolhas[b])));
+  const aConferir = bases.filter(b => !semProd.includes(b) && fupImp.origem[b] === 'sugestao' && !fupImp.conferidos.has(b));
+  const anuncioDe = b => (fupImp.linhas.find(l => l.base === b && l.anuncio) || {}).anuncio || '';
   const { itens, pendentes } = resumoFornUp(f);
   // Prévia agrupada
   const grupos = {};
@@ -9149,9 +9187,11 @@ function renderFornUp(){
       </label>`).join('')}</div>
       ${fupImp.cancelados ? `<p class="field-hint" style="margin-top:6px;">${fupImp.cancelados} cancelado(s) ficaram de fora.</p>` : ''}
     </div>
-    ${bases.length ? `<details class="vup-bloco vup-lojas"${semProd.length ? ' open' : ''}><summary>🔗 ${semProd.length ? `<strong style="color:#b45309;">${semProd.length} SKU sem produto: escolha abaixo</strong>` : (todos ? 'Todos os SKUs ligados a um fornecedor' : 'Todos os SKUs ligados a produtos do fornecedor')} <span>ver</span></summary>
-      ${bases.map(b => `<div class="vup-linha${semProd.includes(b) ? ' pendente' : ''}"><div><strong>${escapeHtml(b)}</strong></div>
-        <select data-fup-base="${escapeHtml(b)}"><option value="">Escolha o produto...</option>${optsProd(b)}<option value="ignorar"${fupImp.escolhas[b] === 'ignorar' ? ' selected' : ''}>${todos ? 'Ignorar (não pedir)' : 'Não é deste fornecedor (ignorar)'}</option></select></div>`).join('')}
+    ${bases.length ? `<details class="vup-bloco vup-lojas"${semProd.length || aConferir.length ? ' open' : ''}><summary>🔗 ${semProd.length || aConferir.length ? `<strong style="color:#b45309;">${[semProd.length ? `${semProd.length} SKU sem produto` : '', aConferir.length ? `${aConferir.length} sugestão(ões) para conferir` : ''].filter(Boolean).join(' · ')}</strong>` : (todos ? 'Todos os SKUs ligados e conferidos' : 'Todos os SKUs ligados e conferidos')} <span>ver</span></summary>
+      ${bases.map(b => { const o = fupImp.origem[b], conf = fupImp.conferidos.has(b) || o === 'manual'; return `<div class="vup-linha${semProd.includes(b) ? ' pendente' : aConferir.includes(b) ? ' conferir' : ''}"><div><strong>${escapeHtml(b)}</strong>
+          ${anuncioDe(b) && anuncioDe(b).toUpperCase() !== b ? `<div class="sub">${escapeHtml(anuncioDe(b)).slice(0, 80)}</div>` : ''}
+          ${semProd.includes(b) ? '' : fupImp.escolhas[b] === 'ignorar' ? '' : aConferir.includes(b) ? `<div class="fup-conf"><span class="fup-tag-sug">🤖 sugestão — confira</span><button type="button" class="btn btn-primary btn-sm" data-fup-ok="${escapeHtml(b)}">✔ Está certo</button></div>` : `<div class="fup-conf"><span class="fup-tag-ok">${o === 'salvo' ? '✅ você já confirmou antes' : o === 'sku' ? '✅ SKU igual ao cadastro' : conf ? '✅ conferido' : ''}</span></div>`}</div>
+        <select data-fup-base="${escapeHtml(b)}"><option value="">Escolha o produto...</option>${optsProd(b)}<option value="ignorar"${fupImp.escolhas[b] === 'ignorar' ? ' selected' : ''}>${todos ? 'Ignorar (não pedir)' : 'Não é deste fornecedor (ignorar)'}</option></select></div>`; }).join('')}
     </details>` : ''}
     <div class="vup-bloco"><h3>📅 Em que dia de pedido?</h3>
       <div class="vup-dias" style="margin-top:0;">${[somarDias(hojeLocal(), -1), hojeLocal(), somarDias(hojeLocal(), 1)].map((d, i) => `<button type="button" class="vup-dia${fupImp.dia === d ? ' ativo' : ''}" data-fup-dia="${d}"><b>${['Ontem', 'Hoje', 'Amanhã'][i]}</b><span>${ddmm(d)}</span></button>`).join('')}
@@ -9167,8 +9207,24 @@ function renderFornUp(){
     ${itens.length ? htmlVendasDoForn() : ''}
     ${pendentes ? `<div class="vup-aviso">⚠️ ${pendentes} ${pendentes === 1 ? 'item marcado está' : 'itens marcados estão'} sem produto. Escolha o produto em "SKU sem produto" ou desmarque.</div>` : ''}
     <div class="vup-destino">🎯 ${itens.length ? `${totPares} ${totPares === 1 ? 'par entra' : 'pares entram'} no pedido de <strong>${escapeHtml(rotuloDia(fupImp.dia))}${rotuloDia(fupImp.dia).includes('/') ? '' : ', ' + ddmm(fupImp.dia)}</strong> ${porForn.length > 1 ? `, separados em <strong>${porForn.length} fornecedores</strong> (${fmt(totValor)})` : ''} como rascunho. Depois é só conferir e confirmar.` : (todos ? 'Marque os pedidos e ligue cada SKU a um produto.' : 'Marque os pedidos que vão para este fornecedor.')}</div>`;
-  btn.disabled = !itens.length || pendentes > 0;
-  btn.textContent = !itens.length ? 'Adicionar ao pedido' : porForn.length > 1 ? `Adicionar ${totPares} pares em ${porForn.length} fornecedores` : `Adicionar ${totPares} ${totPares === 1 ? 'par' : 'pares'} e gerar o print`;
+  // Conferência: os pares do arquivo divididos em grupos que não se repetem;
+  // a soma tem que dar o total (e os grupos por fornecedor também).
+  const paresDe = ls => ls.reduce((s, l) => s + l.qtd, 0);
+  const paresArquivo = paresDe(fupImp.linhas);
+  const desmarc = paresDe(fupImp.linhas.filter(l => !fupImp.sel.has(l.chaveImp)));
+  const marcadas = fupImp.linhas.filter(l => fupImp.sel.has(l.chaveImp));
+  const ignor = paresDe(marcadas.filter(l => fupImp.escolhas[l.base] === 'ignorar'));
+  const semP = paresDe(marcadas.filter(l => fupImp.escolhas[l.base] !== 'ignorar' && !(f.produtos || []).some(p => p.id === fupImp.escolhas[l.base])));
+  const somaForn = porForn.reduce((s, b) => s + b.pares, 0);
+  const fecha = desmarc + ignor + semP + totPares === paresArquivo && somaForn === totPares;
+  el.insertAdjacentHTML('beforeend', `<div class="fup-prova ${fecha ? 'ok' : 'erro'}">
+    <strong>${fecha ? '✅' : '❌'} Conferência: arquivo com ${paresArquivo} ${paresArquivo === 1 ? 'par' : 'pares'}</strong>
+    <div>= ${totPares} para fornecedores${porForn.length ? ` (${porForn.map(b => `${escapeHtml(b.f.nome)} ${b.pares}`).join(' · ')})` : ''}${ignor ? ` + ${ignor} ignorados` : ''}${semP ? ` + ${semP} sem produto` : ''}${desmarc ? ` + ${desmarc} desmarcados/já pedidos` : ''}</div>
+    ${fecha ? '' : '<div>A conta não fechou — não lance. Me avise para eu ver.</div>'}
+    ${aConferir.length ? `<div class="fup-prova-aviso">🔒 Confira ${aConferir.length === 1 ? 'a sugestão' : `as ${aConferir.length} sugestões`} em "🔗" acima (✔ Está certo ou troque o produto) para liberar o lançamento.</div>` : ''}
+  </div>`);
+  btn.disabled = !itens.length || pendentes > 0 || aConferir.length > 0 || !fecha;
+  btn.textContent = aConferir.length ? `Confira ${aConferir.length} ${aConferir.length === 1 ? 'sugestão' : 'sugestões'} primeiro` : !itens.length ? 'Adicionar ao pedido' : porForn.length > 1 ? `Adicionar ${totPares} pares em ${porForn.length} fornecedores` : `Adicionar ${totPares} ${totPares === 1 ? 'par' : 'pares'} e gerar o print`;
 }
 document.getElementById('fupArquivo').addEventListener('change', e => carregarArquivoFornUp(e.target.files[0]));
 (() => {
@@ -9181,6 +9237,8 @@ document.getElementById('fupConteudo').addEventListener('click', e => {
   const fo = e.target.closest('[data-fup-forn]');
   const di = e.target.closest('[data-fup-dia]');
   const mk = e.target.closest('[data-fup-marcar]');
+  const okb = e.target.closest('[data-fup-ok]');
+  if(okb){ fupImp.conferidos.add(okb.dataset.fupOk); renderFornUp(); return; }
   if(fo){ fupImp.fornId = fo.dataset.fupForn; prepararFornUp(); }
   else if(di) fupImp.dia = di.dataset.fupDia;
   else if(mk) fupImp.sel = new Set(mk.dataset.fupMarcar === 'todos' ? fupImp.linhas.map(l => l.chaveImp) : []);
@@ -9191,7 +9249,7 @@ document.getElementById('fupConteudo').addEventListener('change', e => {
   if(!fupImp) return;
   const t = e.target;
   if(t.dataset.fupSel !== undefined){ if(t.checked) fupImp.sel.add(t.dataset.fupSel); else fupImp.sel.delete(t.dataset.fupSel); }
-  else if(t.dataset.fupBase !== undefined) fupImp.escolhas[t.dataset.fupBase] = t.value;
+  else if(t.dataset.fupBase !== undefined){ fupImp.escolhas[t.dataset.fupBase] = t.value; fupImp.origem[t.dataset.fupBase] = t.value ? 'manual' : ''; fupImp.conferidos.add(t.dataset.fupBase); }
   else if(t.id === 'fupDia' && t.value) fupImp.dia = t.value;
   else if(t.id === 'fupVendas') fupImp.vendas = t.checked;
   else return;
@@ -9200,6 +9258,7 @@ document.getElementById('fupConteudo').addEventListener('change', e => {
 document.getElementById('btnFupLancar').addEventListener('click', () => lancarFornUp());
 // Lança no rascunho de "f" os itens já com o produto real dele.
 function lancarItensFornUp(f, itens, dia, escolhas){
+  const antes = pecasItens(pedidoNaTela(f, dia));
   garantirRascunho(f, dia);
   f.upMapa = { ...(f.upMapa || {}) };
   f.upPedidos = { ...(f.upPedidos || {}) };
@@ -9218,7 +9277,9 @@ function lancarItensFornUp(f, itens, dia, escolhas){
   });
   Object.entries(escolhas).forEach(([b, v]) => { if(v) f.upMapa[b] = v; });
   limparRascunhoSeIgual(f, dia);
-  return pares;
+  // Prova real: o pedido do dia tem que ter crescido exatamente esses pares.
+  const entrou = pecasItens(pedidoNaTela(f, dia)) - antes;
+  return entrou === pares ? pares : { pares, entrou };
 }
 function lancarFornUp(){
   if(!fupImp) return;
@@ -9243,7 +9304,9 @@ function lancarFornUp(){
     const lt = lotes.find(x => x.f.id === fid);
     if(lt) lt.escolhas[b] = pid;
   });
-  const feitos = lotes.map(lt => ({ f: lt.f, pares: lancarItensFornUp(lt.f, lt.itens, dia, lt.escolhas) }));
+  const feitos = lotes.map(lt => { const r = lancarItensFornUp(lt.f, lt.itens, dia, lt.escolhas); return typeof r === 'number' ? { f: lt.f, pares: r } : { f: lt.f, pares: r.pares, erro: r.entrou }; });
+  const comErro = feitos.filter(x => x.erro !== undefined);
+  if(comErro.length) setTimeout(() => alert(`⚠️ Atenção: a conferência não bateu em ${comErro.map(x => `${x.f.nome} (era pra entrar ${x.pares}, entrou ${x.erro})`).join(', ')}. Está como rascunho: confira antes de confirmar, ou toque em Descartar alterações.`), 300);
   saveFornecedores(true);
   const rv = fupImp.vendas && colunaVendasOk ? comImpVendasDoForn(() => lancarVendasUp()) : null;
   fecharOverlay('overlayFornUpseller');
