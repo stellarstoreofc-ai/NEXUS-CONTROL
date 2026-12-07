@@ -8934,7 +8934,7 @@ async function carregarArquivoFornUp(arquivo){
     const linhas = todas.filter(l => !l.cancelado && !vistos.has(l.chaveImp) && vistos.add(l.chaveImp))
       .map(l => ({ ...l, v: lerVariacaoUp(l.variacao) }));
     const f = fornecedorAtivo();
-    fupImp = { arquivo: arquivo.name, linhas, cancelados: todas.filter(l => l.cancelado).length, fornId: f.id, escolhas: {}, sel: new Set(), dia: fornDia || hojeLocal(), vendas: colunaVendasOk };
+    fupImp = { arquivo: arquivo.name, linhas, cancelados: todas.filter(l => l.cancelado).length, fornId: fornecedores.length > 1 ? TODOS_FORN_UP : f.id, escolhas: {}, sel: new Set(), dia: fornDia || hojeLocal(), vendas: colunaVendasOk };
     prepararFornUp();
     txt.textContent = `📄 ${arquivo.name} · ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'} (toque para trocar o arquivo)`;
   } catch(err){
@@ -8944,9 +8944,28 @@ async function carregarArquivoFornUp(arquivo){
   }
   renderFornUp();
 }
+// "Todos — separar sozinho": um fornecedor de mentira com os produtos de
+// todos (id "fornId::prodId", _f/_p apontam para os reais) e os SKUs já
+// ligados em cada um, para o mesmo sugerirProdFornUp decidir de quem é cada SKU.
+const TODOS_FORN_UP = '__todos';
+const SEP_FORN_UP = '::';
+function fornTodosUp(){
+  const produtos = [], upMapa = {}, upPedidos = {};
+  fornecedores.forEach(f => {
+    (f.produtos || []).forEach(p => produtos.push({ ...p, id: f.id + SEP_FORN_UP + p.id, _f: f, _p: p }));
+    Object.entries(f.upMapa || {}).forEach(([b, v]) => {
+      if(v && v !== 'ignorar' && !(b in upMapa) && (f.produtos || []).some(p => p.id === v)) upMapa[b] = f.id + SEP_FORN_UP + v;
+    });
+    Object.assign(upPedidos, f.upPedidos || {});
+  });
+  return { id: TODOS_FORN_UP, nome: 'todos os fornecedores', produtos, upMapa, upPedidos };
+}
+function fornDoImpUp(){
+  return fupImp.fornId === TODOS_FORN_UP ? fornTodosUp() : fornecedores.find(x => x.id === fupImp.fornId);
+}
 // Escolhas e marcados para o fornecedor da vez (refeito ao trocar de fornecedor).
 function prepararFornUp(){
-  const f = fornecedores.find(x => x.id === fupImp.fornId);
+  const f = fornDoImpUp();
   fupImp.escolhas = {};
   fupImp.linhas.forEach(l => { if(!(l.base in fupImp.escolhas)) fupImp.escolhas[l.base] = sugerirProdFornUp(f, l); });
   const ja = (f && f.upPedidos) || {};
@@ -8971,7 +8990,8 @@ function renderFornUp(){
   const btn = document.getElementById('btnFupLancar');
   btn.disabled = true;
   if(!fupImp){ el.innerHTML = ''; return; }
-  const f = fornecedores.find(x => x.id === fupImp.fornId);
+  const f = fornDoImpUp();
+  const todos = f.id === TODOS_FORN_UP;
   const ja = (f && f.upPedidos) || {};
   const ddmm = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
   const bases = [...new Set(fupImp.linhas.filter(l => fupImp.sel.has(l.chaveImp)).map(l => l.base))];
@@ -8992,11 +9012,25 @@ function renderFornUp(){
   });
   const novosUnicos = [...new Set(novos)];
   const totPares = itens.reduce((s, x) => s + x.l.qtd, 0);
-  const totValor = r2f(Object.values(grupos).reduce((s, g) => s + g.pares * precoDoDia(f, g.prod, fupImp.dia), 0));
+  const precoG = g => precoDoDia(g.prod._f || f, g.prod._p || g.prod, fupImp.dia);
+  const totValor = r2f(Object.values(grupos).reduce((s, g) => s + g.pares * precoG(g), 0));
+  // Prévia separada por fornecedor (no modo normal, um só).
+  const porForn = [];
+  Object.values(grupos).forEach(g => {
+    const ff = g.prod._f || f;
+    let b = porForn.find(x => x.f === ff);
+    if(!b) porForn.push(b = { f: ff, grupos: [], pares: 0, valor: 0 });
+    b.grupos.push(g); b.pares += g.pares; b.valor += g.pares * precoG(g);
+  });
+  const optsProd = b => {
+    const opt = p => `<option value="${p.id}"${fupImp.escolhas[b] === p.id ? ' selected' : ''}>${escapeHtml(p._p ? p._p.nome : p.nome)}${p.sku ? ` (${escapeHtml(p.sku)})` : ''}</option>`;
+    if(!todos) return (f.produtos || []).map(opt).join('');
+    return fornecedores.filter(ff => (ff.produtos || []).length).map(ff => `<optgroup label="${escapeHtml(ff.nome)}">${f.produtos.filter(p => p._f === ff).map(opt).join('')}</optgroup>`).join('');
+  };
   const txtTam = obj => Object.entries(obj).map(([t, q]) => t ? `${escapeHtml(t)} <b>×${q}</b>` : `<b>${q}</b>`).join(' · ');
   el.innerHTML = `
     <div class="vup-bloco"><h3>🏭 Para qual fornecedor?</h3>
-      <div class="fup-forns">${fornecedores.map(x => `<button type="button" class="vup-dia${x.id === fupImp.fornId ? ' ativo' : ''}" data-fup-forn="${x.id}"><b>${escapeHtml(x.nome)}</b><span>${(x.produtos || []).length} produtos</span></button>`).join('')}</div>
+      <div class="fup-forns">${fornecedores.length > 1 ? `<button type="button" class="vup-dia${todos ? ' ativo' : ''}" data-fup-forn="${TODOS_FORN_UP}"><b>🔀 Todos — separar sozinho</b><span>cada SKU vai pro seu fornecedor</span></button>` : ''}${fornecedores.map(x => `<button type="button" class="vup-dia${x.id === fupImp.fornId ? ' ativo' : ''}" data-fup-forn="${x.id}"><b>${escapeHtml(x.nome)}</b><span>${(x.produtos || []).length} produtos</span></button>`).join('')}</div>
     </div>
     <div class="vup-bloco">
       <div class="fup-topo"><h3 style="margin:0;">📦 Quais pedidos? <small style="font-weight:600;color:var(--muted);">${fupImp.sel.size} de ${fupImp.linhas.length} marcados</small></h3>
@@ -9005,29 +9039,30 @@ function renderFornUp(){
         <input type="checkbox" data-fup-sel="${escapeHtml(l.chaveImp)}"${fupImp.sel.has(l.chaveImp) ? ' checked' : ''}>
         <span><strong>${escapeHtml(l.base)}</strong> <span class="var">${escapeHtml([l.v.cor, l.v.tam].filter(Boolean).join(' · '))}${l.qtd > 1 ? ` · ${l.qtd} pares` : ''}</span>
           <span class="sub">${escapeHtml(l.platNome)} · pedido ${escapeHtml(l.pedido)}${l.dia ? ` · pago ${ddmm(l.dia)}` : ''}</span></span>
-        ${fupImp.escolhas[l.base] === 'ignorar' ? `<span class="tag">não é deste fornecedor</span>` : ja[l.chaveImp] ? `<span class="tag">já pedido ${ddmm(ja[l.chaveImp])}</span>` : '<span></span>'}
+        ${fupImp.escolhas[l.base] === 'ignorar' ? `<span class="tag">${todos ? 'ignorado' : 'não é deste fornecedor'}</span>` : todos && (f.produtos.find(p => p.id === fupImp.escolhas[l.base]) || {})._f ? `<span class="tag">${escapeHtml(f.produtos.find(p => p.id === fupImp.escolhas[l.base])._f.nome)}${ja[l.chaveImp] ? ` · já pedido ${ddmm(ja[l.chaveImp])}` : ''}</span>` : ja[l.chaveImp] ? `<span class="tag">já pedido ${ddmm(ja[l.chaveImp])}</span>` : '<span></span>'}
       </label>`).join('')}</div>
       ${fupImp.cancelados ? `<p class="field-hint" style="margin-top:6px;">${fupImp.cancelados} cancelado(s) ficaram de fora.</p>` : ''}
     </div>
-    ${bases.length ? `<details class="vup-bloco vup-lojas"${semProd.length ? ' open' : ''}><summary>🔗 ${semProd.length ? `<strong style="color:#b45309;">${semProd.length} SKU sem produto: escolha abaixo</strong>` : 'Todos os SKUs ligados a produtos do fornecedor'} <span>ver</span></summary>
+    ${bases.length ? `<details class="vup-bloco vup-lojas"${semProd.length ? ' open' : ''}><summary>🔗 ${semProd.length ? `<strong style="color:#b45309;">${semProd.length} SKU sem produto: escolha abaixo</strong>` : (todos ? 'Todos os SKUs ligados a um fornecedor' : 'Todos os SKUs ligados a produtos do fornecedor')} <span>ver</span></summary>
       ${bases.map(b => `<div class="vup-linha${semProd.includes(b) ? ' pendente' : ''}"><div><strong>${escapeHtml(b)}</strong></div>
-        <select data-fup-base="${escapeHtml(b)}"><option value="">Escolha o produto...</option>${(f.produtos || []).map(p => `<option value="${p.id}"${fupImp.escolhas[b] === p.id ? ' selected' : ''}>${escapeHtml(p.nome)}${p.sku ? ` (${escapeHtml(p.sku)})` : ''}</option>`).join('')}<option value="ignorar"${fupImp.escolhas[b] === 'ignorar' ? ' selected' : ''}>Não é deste fornecedor (ignorar)</option></select></div>`).join('')}
+        <select data-fup-base="${escapeHtml(b)}"><option value="">Escolha o produto...</option>${optsProd(b)}<option value="ignorar"${fupImp.escolhas[b] === 'ignorar' ? ' selected' : ''}>${todos ? 'Ignorar (não pedir)' : 'Não é deste fornecedor (ignorar)'}</option></select></div>`).join('')}
     </details>` : ''}
     <div class="vup-bloco"><h3>📅 Em que dia de pedido?</h3>
       <div class="vup-dias" style="margin-top:0;">${[somarDias(hojeLocal(), -1), hojeLocal(), somarDias(hojeLocal(), 1)].map((d, i) => `<button type="button" class="vup-dia${fupImp.dia === d ? ' ativo' : ''}" data-fup-dia="${d}"><b>${['Ontem', 'Hoje', 'Amanhã'][i]}</b><span>${ddmm(d)}</span></button>`).join('')}
         <label class="vup-dia outro${[-1, 0, 1].some(n => somarDias(hojeLocal(), n) === fupImp.dia) ? '' : ' ativo'}"><b>📆 Outro dia</b><span>${ddmm(fupImp.dia)}</span><input type="date" id="fupDia" value="${fupImp.dia}" aria-label="Escolher outro dia"></label></div>
     </div>
-    ${itens.length ? `<div class="vup-bloco"><h3>🧾 Resumo do pedido para ${escapeHtml(f.nome)}</h3><div class="fup-prev">
-      ${Object.values(grupos).map(g => `<div class="fup-prev-prod"><strong>${escapeHtml(g.prod.nome)}</strong> · ${g.pares} ${g.pares === 1 ? 'par' : 'pares'}
+    ${porForn.map(b => `<div class="vup-bloco"><h3>🧾 Resumo do pedido para ${escapeHtml(b.f.nome)}</h3><div class="fup-prev">
+      ${b.grupos.map(g => `<div class="fup-prev-prod"><strong>${escapeHtml(g.prod.nome)}</strong> · ${g.pares} ${g.pares === 1 ? 'par' : 'pares'}
         ${Object.entries(g.cores).map(([cor, t]) => `<div class="cor">${cor ? `<b>${escapeHtml(cor)}:</b> ` : ''}${txtTam(t)}</div>`).join('')}</div>`).join('')}
-      <div class="fup-total"><span>${totPares} ${totPares === 1 ? 'par' : 'pares'}</span><span>${fmt(totValor)}</span></div>
-    </div>
+      <div class="fup-total"><span>${b.pares} ${b.pares === 1 ? 'par' : 'pares'}</span><span>${fmt(r2f(b.valor))}</span></div>
+    </div></div>`).join('')}
+    ${itens.length ? `<div>
     ${novosUnicos.length ? `<p class="field-hint" style="margin-top:6px;">➕ Vai cadastrar no fornecedor: ${novosUnicos.map(escapeHtml).join(', ')}.</p>` : ''}</div>` : ''}
     ${itens.length ? htmlVendasDoForn() : ''}
     ${pendentes ? `<div class="vup-aviso">⚠️ ${pendentes} ${pendentes === 1 ? 'item marcado está' : 'itens marcados estão'} sem produto. Escolha o produto em "SKU sem produto" ou desmarque.</div>` : ''}
-    <div class="vup-destino">🎯 ${itens.length ? `${totPares} ${totPares === 1 ? 'par entra' : 'pares entram'} no pedido de <strong>${escapeHtml(rotuloDia(fupImp.dia))}${rotuloDia(fupImp.dia).includes('/') ? '' : ', ' + ddmm(fupImp.dia)}</strong> como rascunho. Depois é só conferir e confirmar.` : 'Marque os pedidos que vão para este fornecedor.'}</div>`;
+    <div class="vup-destino">🎯 ${itens.length ? `${totPares} ${totPares === 1 ? 'par entra' : 'pares entram'} no pedido de <strong>${escapeHtml(rotuloDia(fupImp.dia))}${rotuloDia(fupImp.dia).includes('/') ? '' : ', ' + ddmm(fupImp.dia)}</strong> ${porForn.length > 1 ? `, separados em <strong>${porForn.length} fornecedores</strong> (${fmt(totValor)})` : ''} como rascunho. Depois é só conferir e confirmar.` : (todos ? 'Marque os pedidos e ligue cada SKU a um produto.' : 'Marque os pedidos que vão para este fornecedor.')}</div>`;
   btn.disabled = !itens.length || pendentes > 0;
-  btn.textContent = itens.length ? `Adicionar ${totPares} ${totPares === 1 ? 'par' : 'pares'} e gerar o print` : 'Adicionar ao pedido';
+  btn.textContent = !itens.length ? 'Adicionar ao pedido' : porForn.length > 1 ? `Adicionar ${totPares} pares em ${porForn.length} fornecedores` : `Adicionar ${totPares} ${totPares === 1 ? 'par' : 'pares'} e gerar o print`;
 }
 document.getElementById('fupArquivo').addEventListener('change', e => carregarArquivoFornUp(e.target.files[0]));
 (() => {
@@ -9057,13 +9092,8 @@ document.getElementById('fupConteudo').addEventListener('change', e => {
   renderFornUp();
 });
 document.getElementById('btnFupLancar').addEventListener('click', () => lancarFornUp());
-function lancarFornUp(){
-  if(!fupImp) return;
-  const f = fornecedores.find(x => x.id === fupImp.fornId);
-  if(!f) return;
-  const { itens, pendentes } = resumoFornUp(f);
-  if(!itens.length || pendentes) return;
-  const dia = fupImp.dia;
+// Lança no rascunho de "f" os itens já com o produto real dele.
+function lancarItensFornUp(f, itens, dia, escolhas){
   garantirRascunho(f, dia);
   f.upMapa = { ...(f.upMapa || {}) };
   f.upPedidos = { ...(f.upPedidos || {}) };
@@ -9080,17 +9110,46 @@ function lancarFornUp(){
     f.upPedidos[l.chaveImp] = dia;
     pares += l.qtd;
   });
-  Object.entries(fupImp.escolhas).forEach(([b, v]) => { if(v) f.upMapa[b] = v; });
+  Object.entries(escolhas).forEach(([b, v]) => { if(v) f.upMapa[b] = v; });
   limparRascunhoSeIgual(f, dia);
+  return pares;
+}
+function lancarFornUp(){
+  if(!fupImp) return;
+  const f = fornDoImpUp();
+  if(!f) return;
+  const { itens, pendentes } = resumoFornUp(f);
+  if(!itens.length || pendentes) return;
+  const dia = fupImp.dia;
+  // Separa por fornecedor real (no modo normal, um só).
+  const lotes = [];
+  itens.forEach(({ l, prod }) => {
+    const ff = prod._f || f;
+    let lt = lotes.find(x => x.f === ff);
+    if(!lt) lotes.push(lt = { f: ff, itens: [], escolhas: {} });
+    lt.itens.push({ l, prod: prod._p || prod });
+  });
+  Object.entries(fupImp.escolhas).forEach(([b, v]) => {
+    if(!v) return;
+    if(f.id !== TODOS_FORN_UP){ lotes[0].escolhas[b] = v; return; }
+    if(v === 'ignorar') return;
+    const [fid, pid] = v.split(SEP_FORN_UP);
+    const lt = lotes.find(x => x.f.id === fid);
+    if(lt) lt.escolhas[b] = pid;
+  });
+  const feitos = lotes.map(lt => ({ f: lt.f, pares: lancarItensFornUp(lt.f, lt.itens, dia, lt.escolhas) }));
   saveFornecedores(true);
   const rv = fupImp.vendas && colunaVendasOk ? comImpVendasDoForn(() => lancarVendasUp()) : null;
   fecharOverlay('overlayFornUpseller');
-  fornAtivoId = f.id;
+  const primeiro = feitos[0].f;
+  fornAtivoId = primeiro.id;
   fornDia = dia;
   fupImp = null;
   abrirAbaForn('pedidos');
-  mostrarToastForn(`📦 ${pares} ${pares === 1 ? 'par entrou' : 'pares entraram'} no pedido de ${rotuloDia(dia)}.${rv && rv.lancados ? ` 💰 ${rv.lancados} ${rv.lancados === 1 ? 'venda' : 'vendas'} em Vendas e lucro (lucro ${fmt(r2f(rv.lucroTotal))}).` : ''} Confira e toque em Confirmar pedido.`, true);
-  abrirPrintDia(f);
+  const pares = feitos.reduce((s, x) => s + x.pares, 0);
+  const txtForn = feitos.length > 1 ? ` Separados: ${feitos.map(x => `${x.f.nome} ${x.pares}`).join(' · ')}. Toque em cada fornecedor para conferir, confirmar e gerar o print.` : ' Confira e toque em Confirmar pedido.';
+  mostrarToastForn(`📦 ${pares} ${pares === 1 ? 'par entrou' : 'pares entraram'} no pedido de ${rotuloDia(dia)}.${rv && rv.lancados ? ` 💰 ${rv.lancados} ${rv.lancados === 1 ? 'venda' : 'vendas'} em Vendas e lucro (lucro ${fmt(r2f(rv.lucroTotal))}).` : ''}${txtForn}`, true);
+  abrirPrintDia(primeiro);
 }
 
 // ---------- Eventos da página ----------
