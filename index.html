@@ -389,6 +389,12 @@
   .mkt-filtro > span{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-right:2px;}
   .mkt-filtro-btn{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;font-weight:800;color:var(--muted);cursor:pointer;}
   .mkt-filtro-btn.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+  .mkt-filtro-btn.desligado{text-decoration:line-through;opacity:.55;}
+  .mkt-filtro-dica{font-size:12px;color:var(--muted);}
+  #produtosList.ocultar-shopee [data-mkt="shopee"],
+  #produtosList.ocultar-ml [data-mkt="ml"],
+  #produtosList.ocultar-shein [data-mkt="shein"],
+  #produtosList.ocultar-tiktok [data-mkt="tiktok"]{display:none !important;}
   #produtosList[data-mkt="shopee"] [data-mkt]:not([data-mkt="shopee"]),
   #produtosList[data-mkt="ml"] [data-mkt]:not([data-mkt="ml"]),
   #produtosList[data-mkt="shein"] [data-mkt]:not([data-mkt="shein"]),
@@ -1591,6 +1597,7 @@
         <div class="mkt-filtro" id="mktFiltroProdutos">
           <span>Mostrar:</span>
           <button type="button" class="mkt-filtro-btn active" data-mkt="">Todos</button>
+          <span class="mkt-filtro-dica">toque para ligar/desligar →</span>
           <button type="button" class="mkt-filtro-btn" data-mkt="shopee">Shopee</button>
           <button type="button" class="mkt-filtro-btn" data-mkt="ml">Mercado Livre</button>
           <button type="button" class="mkt-filtro-btn" data-mkt="shein">Shein</button>
@@ -3630,17 +3637,38 @@ document.getElementById('buscaProdutos').addEventListener('input', aplicarBuscaP
 // tirar print pra cliente). É só visual: o atributo data-mkt na lista faz o
 // CSS esconder as outras colunas; nada é recalculado nem salvo na nuvem.
 const CHAVE_FILTRO_MKT = 'nexus.produtosMkt';
-function aplicarFiltroMktProdutos(mkt){
-  const lista = document.getElementById('produtosList');
-  if(mkt) lista.dataset.mkt = mkt; else delete lista.dataset.mkt;
-  document.querySelectorAll('#mktFiltroProdutos .mkt-filtro-btn').forEach(b => b.classList.toggle('active', b.dataset.mkt === mkt));
-  try{ localStorage.setItem(CHAVE_FILTRO_MKT, mkt); } catch(e){}
+// Liga/desliga cada plataforma (pode deixar 2, 3...). Guardado como lista das
+// visíveis ("shopee,tiktok"; vazio = todas). Uma só visível usa o data-mkt
+// antigo (célula maior); várias usam as classes ocultar-<mkt>.
+const MKTS_FILTRO = ['shopee', 'ml', 'shein', 'tiktok'];
+let mktsVisiveis = new Set(MKTS_FILTRO);
+function aplicarFiltroMktProdutos(lista){
+  mktsVisiveis = new Set((lista && lista.length ? lista : MKTS_FILTRO).filter(m => MKTS_FILTRO.includes(m)));
+  if(!mktsVisiveis.size) mktsVisiveis = new Set(MKTS_FILTRO);
+  const el = document.getElementById('produtosList');
+  const todas = mktsVisiveis.size === MKTS_FILTRO.length;
+  MKTS_FILTRO.forEach(m => el.classList.toggle('ocultar-' + m, !mktsVisiveis.has(m)));
+  if(mktsVisiveis.size === 1) el.dataset.mkt = [...mktsVisiveis][0]; else delete el.dataset.mkt;
+  document.querySelectorAll('#mktFiltroProdutos .mkt-filtro-btn').forEach(b => {
+    const m = b.dataset.mkt;
+    b.classList.toggle('active', m ? mktsVisiveis.has(m) : todas);
+    b.classList.toggle('desligado', !!m && !mktsVisiveis.has(m));
+  });
+  try{ localStorage.setItem(CHAVE_FILTRO_MKT, todas ? '' : [...mktsVisiveis].join(',')); } catch(e){}
 }
 document.getElementById('mktFiltroProdutos').addEventListener('click', e => {
   const b = e.target.closest('.mkt-filtro-btn');
-  if(b) aplicarFiltroMktProdutos(b.dataset.mkt);
+  if(!b) return;
+  const m = b.dataset.mkt;
+  if(!m) return aplicarFiltroMktProdutos(MKTS_FILTRO);
+  const novo = new Set(mktsVisiveis);
+  if(novo.has(m)){
+    if(novo.size === 1) return mostrarToastForn('Deixe pelo menos um marketplace ligado.');
+    novo.delete(m);
+  } else novo.add(m);
+  aplicarFiltroMktProdutos(MKTS_FILTRO.filter(x => novo.has(x)));
 });
-try{ aplicarFiltroMktProdutos(localStorage.getItem(CHAVE_FILTRO_MKT) || ''); } catch(e){ aplicarFiltroMktProdutos(''); }
+try{ aplicarFiltroMktProdutos((localStorage.getItem(CHAVE_FILTRO_MKT) || '').split(',').filter(Boolean)); } catch(e){ aplicarFiltroMktProdutos(MKTS_FILTRO); }
 document.getElementById('btnAlternarTodosProdutos').addEventListener('click', () => {
   const algumAberto = produtos.some(p => produtosAbertos.has(p.id));
   produtosAbertos = algumAberto ? new Set() : new Set(produtos.map(p => p.id));
