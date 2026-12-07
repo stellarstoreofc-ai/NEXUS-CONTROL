@@ -2280,6 +2280,13 @@
 const SUPABASE_URL = 'https://seqjticervgnjagqulci.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNlcWp0aWNlcnZnbmphZ3F1bGNpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM2MDU3MzksImV4cCI6MjA5OTE4MTczOX0.M_-Oy_HsZA5mO7WoVCMNOLFP9xFajc0Ws7wbO6fumGg';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Site de teste (qualquer endereço da Vercel que não seja o real): lê e grava
+// numa tabela à parte, financeiro_dados_teste. Na primeira entrada copia a
+// linha do site real (só lê a tabela real, nunca grava nela daqui).
+const SITE_REAL = 'nexuscontrols.vercel.app';
+const SITE_TESTE = location.hostname !== SITE_REAL && location.hostname.endsWith('.vercel.app');
+const TABELA_REAL = 'financeiro_dados';
+const TABELA = SITE_TESTE ? 'financeiro_dados_teste' : TABELA_REAL;
 
 let currentUserId = null;
 let data = [];
@@ -2361,7 +2368,7 @@ function setSyncStatus(state){
 async function persist(){
   if(!currentUserId) return;
   setSyncStatus('saving');
-  const { error } = await sb.from('financeiro_dados').upsert({
+  const { error } = await sb.from(TABELA).upsert({
     user_id: currentUserId,
     contas: data,
     faturamento: faturamento,
@@ -2397,11 +2404,34 @@ function saveFornecedores(imediato = false){
   timerSalvarFornecedores = setTimeout(() => { timerSalvarFornecedores = null; persist(); }, 700);
 }
 
+// Copia a linha do site real para a tabela de teste (sobrescreve a de teste).
+async function copiarDoRealParaTeste(userId){
+  if(!SITE_TESTE) return { error: new Error('Só no site de teste.') };
+  const { data: real, error } = await sb.from(TABELA_REAL).select('*').eq('user_id', userId).maybeSingle();
+  if(error) return { error };
+  if(!real) return { row: null };
+  const copia = { ...real, user_id: userId, updated_at: new Date().toISOString() };
+  const { error: e2 } = await sb.from(TABELA).upsert(copia);
+  return e2 ? { error: e2 } : { row: copia };
+}
 async function carregarDados(userId){
-  const { data: row, error } = await sb.from('financeiro_dados').select('*').eq('user_id', userId).maybeSingle();
+  let { data: row, error } = await sb.from(TABELA).select('*').eq('user_id', userId).maybeSingle();
+  if(error && SITE_TESTE){
+    // Sem a tabela de teste não carrega nada: nunca cai para a tabela real.
+    document.body.innerHTML = `<div style="max-width:640px;margin:60px auto;padding:24px;font:15px/1.5 system-ui,sans-serif;">
+      <h2>🧪 Falta criar a tabela do site de teste</h2>
+      <p>No Supabase, abra <b>SQL Editor</b>, cole o conteúdo do arquivo <b>supabase-teste.sql</b> e clique em <b>Run</b>. Depois recarregue esta página.</p>
+      <p style="color:#888;">Erro: ${String(error.message || error).replace(/</g, '&lt;')}</p></div>`;
+    throw error;
+  }
   if(error){
     alert('Erro ao carregar dados da nuvem: ' + error.message);
     return;
+  }
+  if(!row && SITE_TESTE){
+    const r = await copiarDoRealParaTeste(userId);
+    if(r.error){ alert('Não consegui copiar os dados do site real: ' + r.error.message); throw r.error; }
+    row = r.row;
   }
   if(!row){
     data = [];
@@ -2412,13 +2442,13 @@ async function carregarDados(userId){
     produtos = [];
     configPrecificacao = { ...CONFIG_PRECIFICACAO_PADRAO };
     fornecedores = [];
-    await sb.from('financeiro_dados').insert({
+    await sb.from(TABELA).insert({
       user_id: userId, contas: data, faturamento: faturamento, lembretes: lembretes, lembretes_status: lembretesStatus, custo_fixo: custoFixoConfig, produtos: produtos, config_precificacao: configPrecificacao
     });
-    const { error: erroColuna } = await sb.from('financeiro_dados').select('fornecedores').eq('user_id', userId).maybeSingle();
+    const { error: erroColuna } = await sb.from(TABELA).select('fornecedores').eq('user_id', userId).maybeSingle();
     colunaFornecedoresOk = !erroColuna;
     vendas = vendasVazio();
-    const { error: erroColunaVendas } = await sb.from('financeiro_dados').select('vendas').eq('user_id', userId).maybeSingle();
+    const { error: erroColunaVendas } = await sb.from(TABELA).select('vendas').eq('user_id', userId).maybeSingle();
     colunaVendasOk = !erroColunaVendas;
   } else {
     colunaFornecedoresOk = Object.prototype.hasOwnProperty.call(row, 'fornecedores');
@@ -9647,8 +9677,15 @@ const linkEhRecoverySenha = /type=recovery/.test(window.location.hash);
   const h = location.hostname;
   if(h === 'nexuscontrols.vercel.app' || !h.endsWith('.vercel.app')) return;
   const d = document.createElement('div');
-  d.textContent = '🧪 SITE DE TESTE — os dados são os mesmos da conta em que você entrar';
-  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#f97316;color:#fff;font:700 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px 10px;pointer-events:none;';
+  d.innerHTML = '🧪 SITE DE TESTE — dados separados, nada daqui muda o site real <button type="button" style="margin-left:10px;font:700 12px system-ui,sans-serif;border:0;border-radius:6px;padding:3px 8px;cursor:pointer;background:#fff;color:#c2410c;">🔄 Copiar de novo do real</button>';
+  d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#f97316;color:#fff;font:700 13px/1.2 system-ui,sans-serif;text-align:center;padding:6px 10px;';
+  d.querySelector('button').addEventListener('click', async () => {
+    if(!currentUserId){ alert('Entre na conta primeiro.'); return; }
+    if(!confirm('Apagar o que você fez no site de teste e copiar de novo tudo do site real?')) return;
+    const r = await copiarDoRealParaTeste(currentUserId);
+    if(r.error){ alert('Não consegui copiar: ' + r.error.message); return; }
+    location.reload();
+  });
   document.body.appendChild(d);
   document.title = '🧪 TESTE · ' + document.title;
 })();

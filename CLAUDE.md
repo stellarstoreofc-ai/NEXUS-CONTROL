@@ -14,6 +14,8 @@ Open `index.html` directly in a browser. No server, build step, or package manag
 
 Deployed via Vercel, connected to this GitHub repo (auto-deploys on push to `main`) — live at `https://nexuscontrols.vercel.app`. Pure static HTML, no build command needed. Netlify drag-and-drop (app.netlify.com) also works as a one-off alternative if needed. The Supabase URL/anon key are hardcoded in `index.html` (see below) — no environment variables or build-time injection.
 
+**Test site**: branch `teste` → Vercel preview https://stellarcontrolefinanceiro-git-teste-stellar-controle.vercel.app (behind Vercel login). New work goes to `teste` first and is merged to `main` only when the user approves. On any `*.vercel.app` host other than `SITE_REAL` (`SITE_TESTE`), every read/write goes to the table `financeiro_dados_teste` (`TABELA`; create it with `supabase-teste.sql`) — the first login copies the user's real row into it (`copiarDoRealParaTeste`, read-only on `financeiro_dados`), and if the test table is missing the page stops with instructions instead of falling back to the real table. An orange bottom banner marks the test site and has "🔄 Copiar de novo do real" (overwrites the test row with the real one). Never hardcode `'financeiro_dados'` in a `sb.from(...)` — use `TABELA`.
+
 If the deployed URL ever changes, update it in Supabase under Authentication → URL Configuration (Site URL / Redirect URLs) — otherwise signup confirmation emails will link to the wrong place.
 
 ## Supabase setup (one-time, per project)
