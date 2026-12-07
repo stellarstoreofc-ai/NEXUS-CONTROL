@@ -8267,7 +8267,62 @@ function chaveMapaUp(loja, base){ return `${loja}|${base}`; }
 // SKU/anúncio (rasteira, feminina, sandália... não contam) e sem empate —
 // na dúvida deixa em branco, pra pessoa escolher.
 const PALAVRAS_COMUNS_UP = new Set(['rasteira', 'rasteirinha', 'sandalia', 'feminina', 'feminino', 'masculino', 'masculina', 'infantil', 'tenis', 'chinelo', 'menina', 'menino', 'com', 'para', 'confortavel', 'casual', 'moda', 'verao', 'macio', 'leve', 'bico', 'quadrado', 'tiras', 'finas', 'elegante', 'luxo', 'dia']);
+// SKU parecido (não precisa ser igual): "230R31" ~ "230 stitch",
+// "V-TRANSPARENTE" ~ "RASTEIRA V TRANSPARENTE", "PAPETEX" ~ "PAPETE Z",
+// "POLY" ~ "CHINELO POLLY". Nota de 0 a 1.
+const compactoUp = s => normTxtUp(s).replace(/ /g, '');
+function distEdicaoUp(a, b){
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for(let i = 1; i <= a.length; i++){
+    let ant = d[0]; d[0] = i;
+    for(let j = 1; j <= b.length; j++){
+      const t = d[j];
+      d[j] = Math.min(d[j] + 1, d[j - 1] + 1, ant + (a[i - 1] === b[j - 1] ? 0 : 1));
+      ant = t;
+    }
+  }
+  return d[b.length];
+}
+function semelhancaSkuUp(sku, texto){
+  const a = compactoUp(sku), b = compactoUp(texto);
+  if(a.length < 2 || b.length < 2) return 0;
+  if(a === b) return 1;
+  const menor = Math.min(a.length, b.length);
+  let nota = 0;
+  if(menor >= 3 && (a.includes(b) || b.includes(a))) nota = 0.9;
+  let p = 0; while(p < menor && a[p] === b[p]) p++;
+  if(p >= 3) nota = Math.max(nota, 0.5 + 0.4 * p / menor);
+  // Mesmo número de modelo (3+ dígitos): "230R31" e "230 stitch".
+  const nums = s => new Set(normTxtUp(s).match(/\d{3,}/g) || []);
+  const na = nums(sku), nb = nums(texto);
+  if([...na].some(n => nb.has(n))) nota = Math.max(nota, 0.75);
+  // Palavra quase igual (1 letra trocada/faltando): "poly" ~ "polly".
+  const pal = s => normTxtUp(s).split(' ').filter(x => x.length >= 4 && !PALAVRAS_COMUNS_UP.has(x));
+  const pb = pal(texto);
+  pal(sku).forEach(x => pb.forEach(y => {
+    const s = 1 - distEdicaoUp(x, y) / Math.max(x.length, y.length);
+    if(s >= 0.75) nota = Math.max(nota, 0.5 + 0.35 * s);
+  }));
+  return nota;
+}
+// Melhor nota de SKU entre os textos do produto (nome, SKU, SKU/nome da calculadora).
+function notaSkuProdutoUp(base, textos){
+  return Math.max(0, ...textos.filter(Boolean).map(t => semelhancaSkuUp(base, t)));
+}
+function textosVendProdutoUp(p){
+  const c = calcDoVendProduto(p);
+  return [p.nome, p.sku, c && c.sku, c && c.nome];
+}
+// Escolhe pelo SKU parecido só quando um produto ganha com folga.
+function melhorPorSkuUp(base, lista, textosDe){
+  const notas = lista.map(p => ({ id: p.id, n: notaSkuProdutoUp(base, textosDe(p)) })).sort((a, b) => b.n - a.n);
+  if(!notas.length || notas[0].n < 0.6) return '';
+  if(notas[1] && notas[0].n - notas[1].n < 0.1) return '';
+  return notas[0].id;
+}
 function sugerirProdutoUp(loja, l){
+  const porSku = melhorPorSkuUp(l.base, produtosDaLoja(loja), textosVendProdutoUp);
+  if(porSku) return porSku;
   const palavras = new Set(normTxtUp(`${l.base} ${l.anuncio}`).split(' ').filter(p => p.length >= 3 && !/^\d+$/.test(p) && !PALAVRAS_COMUNS_UP.has(p)));
   const notas = produtosDaLoja(loja).map(p => ({ id: p.id, n: new Set(normTxtUp(p.nome).split(' ').filter(x => palavras.has(x))).size })).sort((a, b) => b.n - a.n);
   if(!notas.length || notas[0].n < 2 || (notas[1] && notas[1].n === notas[0].n)) return '';
@@ -8346,7 +8401,13 @@ function htmlImportUp(){
           <div class="sub">${g.pecas} ${g.pecas === 1 ? 'peça' : 'peças'} · ${[...g.plats].map(labelPlataforma).join(', ')}${lojasApp.length > 1 ? ` · ${escapeHtml(nomeLoja(g.loja))}` : ''}</div></div>
         <select data-vup-map="${escapeHtml(g.k)}">
           <option value="">— escolha o produto —</option>
-          ${produtosDaLoja(g.loja).map(p => `<option value="${p.id}"${p.id === g.escolha ? ' selected' : ''}>${escapeHtml(p.nome)}${p.calcId ? ' 🔗' : ''}</option>`).join('')}
+          ${(() => {
+            const opt = p => `<option value="${p.id}"${p.id === g.escolha ? ' selected' : ''}>${escapeHtml(p.nome)}${p.calcId ? ' 🔗' : ''}</option>`;
+            const lista = produtosDaLoja(g.loja);
+            const parecidos = lista.map(p => ({ p, n: notaSkuProdutoUp(g.base, textosVendProdutoUp(p)) })).filter(x => x.n >= 0.6).sort((a, b) => b.n - a.n).slice(0, 4).map(x => x.p);
+            if(!parecidos.length) return lista.map(opt).join('');
+            return `<optgroup label="SKU parecido">${parecidos.map(opt).join('')}</optgroup><optgroup label="Todos">${lista.filter(p => !parecidos.includes(p)).map(opt).join('')}</optgroup>`;
+          })()}
           <option value="ignorar"${g.escolha === 'ignorar' ? ' selected' : ''}>🚫 Ignorar (não lançar)</option>
         </select>
       </div>`).join('')}
@@ -8815,6 +8876,8 @@ function sugerirProdFornUp(f, l){
   const b = normTxtUp(l.base);
   const porSku = lista.find(p => p.sku && normTxtUp(p.sku) === b);
   if(porSku) return porSku.id;
+  const parecido = melhorPorSkuUp(l.base, lista, p => [p.nome, p.sku]);
+  if(parecido) return parecido;
   // O mesmo SKU já ligado em Vendas a um produto da calculadora.
   const vm = vendas && vendas.upseller ? vendas.upseller.mapa : {};
   for(const [k, vid] of Object.entries(vm || {})){
