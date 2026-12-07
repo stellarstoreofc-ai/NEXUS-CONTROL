@@ -69,6 +69,56 @@
   }
   .side-nav button:hover,.side-nav a:hover{background:rgba(255,255,255,.08);color:#fff;}
   .side-nav button.active,.side-nav a.active{background:rgba(255,255,255,.16);color:#fff;}
+  .side-nav a.nav-destaque{background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;font-weight:800;margin-bottom:10px;box-shadow:0 4px 14px rgba(249,115,22,.35);}
+  .side-nav a.nav-destaque small{display:block;font-weight:600;opacity:.9;font-size:11px;}
+  .side-nav a.nav-destaque:hover{filter:brightness(1.07);background:linear-gradient(135deg,#f59e0b,#f97316);}
+  .side-nav a.nav-destaque.active{outline:3px solid rgba(255,255,255,.7);outline-offset:-3px;}
+  .ger-dia{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card,#fff);border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:14px;}
+  .ger-dia input[type=date]{font:inherit;font-weight:700;padding:7px 10px;border:1px solid var(--border);border-radius:10px;}
+  .ger-dia .rot{font-weight:800;font-size:16px;margin-right:auto;}
+  .ger-acoes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+  @media (max-width:760px){.ger-acoes{grid-template-columns:1fr;}}
+  .ger-acao{display:flex;gap:14px;align-items:center;text-align:left;font:inherit;cursor:pointer;border:2px solid var(--border);background:#fff;border-radius:16px;padding:18px;transition:.15s;}
+  .ger-acao:hover{border-color:var(--accent);transform:translateY(-1px);}
+  .ger-acao.ativo{border-color:var(--accent);background:#eff6ff;}
+  .ger-acao .ic{font-size:34px;}
+  .ger-acao strong{display:block;font-size:17px;}
+  .ger-acao small{color:var(--muted);font-size:13px;}
+  .ger-bloco{background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px;}
+  .ger-bloco h3{margin:0 0 10px;font-size:16px;}
+  .ger-busca{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:10px;}
+  .ger-prods{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:340px;overflow:auto;padding:2px;}
+  .ger-prod{font:inherit;text-align:left;cursor:pointer;border:2px solid var(--border);background:#fff;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px;}
+  .ger-prod.ativo{border-color:var(--accent);background:#eff6ff;}
+  .ger-prod img,.ger-prod .sem-foto{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:28px;color:#94a3b8;}
+  .ger-prod b{font-size:13px;line-height:1.2;}
+  .ger-prod small{font-size:11px;color:var(--muted);}
+  .ger-plats{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px;}
+  .ger-plat{font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--border);background:#fff;border-radius:999px;padding:7px 14px;}
+  .ger-plat.ativo{border-color:var(--accent);background:var(--accent);color:#fff;}
+  .ger-cor{margin-bottom:10px;}
+  .ger-cor-nome{font-weight:800;font-size:13px;margin-bottom:4px;}
+  .ger-tams{display:flex;flex-wrap:wrap;gap:6px;}
+  .ger-cel{display:flex;flex-direction:column;align-items:center;border:1px solid var(--border);border-radius:10px;padding:4px;min-width:52px;}
+  .ger-cel.tem{border-color:var(--green);background:#ecfdf5;}
+  .ger-cel span{font-size:12px;font-weight:700;color:var(--muted);}
+  .ger-cel b{font-size:16px;}
+  .ger-cel button{font:inherit;font-weight:800;border:0;border-radius:6px;width:40px;cursor:pointer;padding:2px 0;}
+  .ger-cel button[data-g=mais]{background:var(--green);color:#fff;}
+  .ger-cel button[data-g=menos]{background:#f1f5f9;}
+  .ger-lancar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--border);}
+  .ger-destino{font-size:13px;color:var(--muted);}
+  .ger-resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px;}
+  .ger-resumo div{background:#f8fafc;border-radius:12px;padding:10px;}
+  .ger-resumo span{display:block;font-size:12px;color:var(--muted);}
+  .ger-resumo strong{font-size:18px;}
+  .ger-forn{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);}
+  .ger-forn .nome{font-weight:800;margin-right:auto;}
+  .ger-tag{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;}
+  .ger-tag.rasc{background:#fef3c7;color:#92400e;}
+  .ger-tag.ok{background:#d1fae5;color:#065f46;}
+  #geralConteudo .link{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--accent);cursor:pointer;}
+  .ger-hist{font-size:13px;display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px dashed var(--border);}
 
   .sidebar-footer{margin-top:auto;}
   .btn-logout-side{
@@ -1273,6 +1323,7 @@
       <button class="btn-menu-close" id="btnMenuClose">✕</button>
     </div>
     <nav class="side-nav" id="sideNav">
+      <a href="?pagina=geral" data-page="geral" class="nav-destaque">⭐ Geral <small>lançar pedidos</small></a>
       <a href="?pagina=relatorio" data-page="relatorio" class="active">📊 Relatório mensal</a>
       <a href="?pagina=catalogo" data-page="catalogo">📦 Produtos</a>
       <a href="?pagina=fornecedores" data-page="fornecedores">🚚 Fornecedores</a>
@@ -1483,6 +1534,10 @@
         <div id="notaConteudo" hidden></div>
         <div id="fornConteudo"></div>
       </section>
+
+      <!-- PÁGINA: GERAL — lugar principal de lançar: cada lançamento vai para o
+           pedido do fornecedor (rascunho do dia) e para Vendas e lucro ao mesmo tempo -->
+      <section class="page" id="page-geral"><div id="geralConteudo"></div></section>
 
       <!-- PÁGINA: CATÁLOGO DE PRODUTOS -->
       <section class="page" id="page-catalogo">
@@ -2502,6 +2557,7 @@ function escapeHtml(str){
 
 // ---------- Navegação / páginas ----------
 const pageTitles = {
+  geral: 'Geral — lançar pedidos',
   contas: 'Contas',
   relatorio: 'Relatório mensal',
   lembretes: 'Lembretes',
@@ -2605,6 +2661,7 @@ function showPage(name){
   else if(name === 'fornecedores') renderFornAba();
   else if(name === 'vendas') renderVendas();
   else if(name === 'catalogo') renderCatalogo();
+  else if(name === 'geral') renderGeral();
   empilharEstado();
 }
 
@@ -5136,6 +5193,23 @@ function resumoProdutosMes(f, ym){
 // (f.rascunhos[dia], mesmo formato de f.compras[dia]) e nada disso entra no
 // saldo/fechamento até "Confirmar pedido" copiar pra f.compras[dia].
 function rascunhoDoDia(f, dia){ return (f.rascunhos || {})[dia] || null; }
+// "Confirmar pedido": o rascunho do dia vira o pedido de verdade (entra no que deve).
+function confirmarRascunhoForn(f, dia){
+  const rasc = rascunhoDoDia(f, dia);
+  if(!rasc) return false;
+  const antes = totalDiaForn(f, dia);
+  f.compras = f.compras || {};
+  if(Object.keys(rasc).length) f.compras[dia] = rasc;
+  else {
+    if(antes > 0 && !confirm(`O pedido de ${formatDate(dia)} ficou vazio. Confirmar vai tirar ${fmt(antes)} do que você deve. Continuar?`)) return false;
+    delete f.compras[dia];
+  }
+  delete f.rascunhos[dia];
+  saveFornecedores(true);
+  const agora = totalDiaForn(f, dia);
+  mostrarToastForn(agora > 0 ? `✅ Pedido de ${formatDate(dia)} confirmado: ${fmt(agora)}. Em aberto com ${f.nome}: ${fmt(saldoForn(f))}.` : `Pedido de ${formatDate(dia)} removido.`, agora > 0);
+  return true;
+}
 function pedidoNaTela(f, dia){ return rascunhoDoDia(f, dia) || (f.compras || {})[dia] || {}; }
 function garantirRascunho(f, dia){
   f.rascunhos = f.rascunhos || {};
@@ -7371,20 +7445,8 @@ function cliqueTelaForn(e){
     return renderPedidos();
   }
   if(acao === 'confirmar-pedido'){
-    const rasc = rascunhoDoDia(f, fornDia);
-    if(!rasc) return;
-    const antes = totalDiaForn(f, fornDia);
-    f.compras = f.compras || {};
-    if(Object.keys(rasc).length) f.compras[fornDia] = rasc;
-    else {
-      if(antes > 0 && !confirm(`O pedido de ${formatDate(fornDia)} ficou vazio. Confirmar vai tirar ${fmt(antes)} do que você deve. Continuar?`)) return;
-      delete f.compras[fornDia];
-    }
-    delete f.rascunhos[fornDia];
-    saveFornecedores(true);
-    renderPedidos();
-    const agora = totalDiaForn(f, fornDia);
-    return mostrarToastForn(agora > 0 ? `✅ Pedido de ${formatDate(fornDia)} confirmado: ${fmt(agora)}. Em aberto com ${f.nome}: ${fmt(saldoForn(f))}.` : `Pedido de ${formatDate(fornDia)} removido.`, agora > 0);
+    if(confirmarRascunhoForn(f, fornDia)) renderPedidos();
+    return;
   }
   if(acao === 'descartar-rascunho'){
     if(!rascunhoDoDia(f, fornDia)) return;
@@ -8946,8 +9008,10 @@ function htmlVendasDoForn(){
         ${conta('pendente') ? `<small class="alerta">⚠️ ${conta('pendente')} sem produto ligado em Vendas: ficam para depois (ligue uma vez em Vendas e lucro → Importar do UpSeller).</small>` : ''}</span>
     </label></div>`;
 }
-function abrirFornUpseller(){
-  if(!fornecedorAtivo()) return;
+let fupOrigem = null;   // 'geral' quando aberto pela aba Geral (fica nela no fim)
+function abrirFornUpseller(origem = null){
+  fupOrigem = origem;
+  if(!fornecedorAtivo() && !(origem === 'geral' && fornecedores.length)) return;
   fupImp = null;
   document.getElementById('fupArquivo').value = '';
   document.getElementById('fupArquivoTxt').textContent = '📂 Escolher ou soltar o arquivo exportado';
@@ -8963,8 +9027,8 @@ async function carregarArquivoFornUp(arquivo){
     const vistos = new Set();
     const linhas = todas.filter(l => !l.cancelado && !vistos.has(l.chaveImp) && vistos.add(l.chaveImp))
       .map(l => ({ ...l, v: lerVariacaoUp(l.variacao) }));
-    const f = fornecedorAtivo();
-    fupImp = { arquivo: arquivo.name, linhas, cancelados: todas.filter(l => l.cancelado).length, fornId: fornecedores.length > 1 ? TODOS_FORN_UP : f.id, escolhas: {}, sel: new Set(), dia: fornDia || hojeLocal(), vendas: colunaVendasOk };
+    const f = fornecedorAtivo() || fornecedores[0];
+    fupImp = { arquivo: arquivo.name, linhas, cancelados: todas.filter(l => l.cancelado).length, fornId: fornecedores.length > 1 ? TODOS_FORN_UP : f.id, escolhas: {}, sel: new Set(), dia: (fupOrigem === 'geral' && geralDia) || fornDia || hojeLocal(), vendas: colunaVendasOk };
     prepararFornUp();
     txt.textContent = `📄 ${arquivo.name} · ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'} (toque para trocar o arquivo)`;
   } catch(err){
@@ -9172,15 +9236,225 @@ function lancarFornUp(){
   const rv = fupImp.vendas && colunaVendasOk ? comImpVendasDoForn(() => lancarVendasUp()) : null;
   fecharOverlay('overlayFornUpseller');
   const primeiro = feitos[0].f;
+  const pares = feitos.reduce((s, x) => s + x.pares, 0);
+  fupImp = null;
+  if(fupOrigem === 'geral'){
+    geralDia = dia;
+    renderGeral();
+    return mostrarToastForn(`📦 ${pares} ${pares === 1 ? 'par entrou' : 'pares entraram'} no pedido de ${rotuloDia(dia)} (${feitos.map(x => `${x.f.nome} ${x.pares}`).join(' · ')}).${rv && rv.lancados ? ` 💰 ${rv.lancados} ${rv.lancados === 1 ? 'venda' : 'vendas'} em Vendas e lucro (lucro ${fmt(r2f(rv.lucroTotal))}).` : ''} Confira no resumo e confirme cada fornecedor.`, true);
+  }
   fornAtivoId = primeiro.id;
   fornDia = dia;
-  fupImp = null;
   abrirAbaForn('pedidos');
-  const pares = feitos.reduce((s, x) => s + x.pares, 0);
   const txtForn = feitos.length > 1 ? ` Separados: ${feitos.map(x => `${x.f.nome} ${x.pares}`).join(' · ')}. Toque em cada fornecedor para conferir, confirmar e gerar o print.` : ' Confira e toque em Confirmar pedido.';
   mostrarToastForn(`📦 ${pares} ${pares === 1 ? 'par entrou' : 'pares entraram'} no pedido de ${rotuloDia(dia)}.${rv && rv.lancados ? ` 💰 ${rv.lancados} ${rv.lancados === 1 ? 'venda' : 'vendas'} em Vendas e lucro (lucro ${fmt(r2f(rv.lucroTotal))}).` : ''}${txtForn}`, true);
   abrirPrintDia(primeiro);
 }
+
+
+// ---------- Aba Geral: lançar uma vez, vai para o fornecedor e para Vendas ----------
+// Lançar na mão: escolhe o produto do catálogo, a plataforma e os pares por
+// cor/tamanho. Os pares entram no RASCUNHO do dia do fornecedor ligado ao
+// produto (calcId / fornecedorId) e as peças em Vendas e lucro (produto de
+// vendas ligado à calculadora; criado se ainda não existe). geralHist guarda
+// os lançamentos da sessão para "desfazer".
+let geralDia = null;
+let geralBusca = '';
+let geralCalcId = null;
+let geralPlat = '';
+let geralLoja = LOJA_PRINCIPAL;
+let geralQtd = {};          // chave da variação ('' = sem variação) → pares
+let geralModo = 'mao';      // 'mao' | null (só resumo)
+let geralHist = [];
+
+function fornDoCalcGeral(calc){
+  const ordem = [...fornecedores].sort((a, b) => (b.id === calc.fornecedorId) - (a.id === calc.fornecedorId));
+  for(const f of ordem){
+    const fp = (f.produtos || []).find(x => x.calcId === calc.id) || (f.id === calc.fornecedorId && (f.produtos || []).find(x => normTxtUp(x.nome) === normTxtUp(calc.nome)));
+    if(fp) return { f, fp };
+  }
+  return null;
+}
+function vendProdDoCalcGeral(calc, loja){
+  return vendas.produtos.find(p => p.calcId === calc.id && lojaDe(p) === loja) || null;
+}
+function totalQtdGeral(){ return Object.values(geralQtd).reduce((s, n) => s + n, 0); }
+
+function htmlGradeGeral(base){
+  const cores = nomesCores(base), tams = base.variacoes || [];
+  const cel = (k, rot) => {
+    const n = geralQtd[k] || 0;
+    return `<div class="ger-cel${n ? ' tem' : ''}">${rot !== null ? `<span>${escapeHtml(rot)}</span>` : ''}<button type="button" data-g="mais" data-k="${escapeHtml(k)}">+</button><b>${n}</b><button type="button" data-g="menos" data-k="${escapeHtml(k)}">−</button></div>`;
+  };
+  if(cores.length && tams.length) return cores.map(c => `<div class="ger-cor"><div class="ger-cor-nome">${escapeHtml(c)}</div><div class="ger-tams">${tams.map(t => cel(chaveVariacao(base, c, t), t)).join('')}</div></div>`).join('');
+  if(cores.length) return `<div class="ger-tams">${cores.map(c => cel(c, c)).join('')}</div>`;
+  if(tams.length) return `<div class="ger-tams">${tams.map(t => cel(t, t)).join('')}</div>`;
+  return `<div class="ger-tams">${cel('', 'Pares')}</div>`;
+}
+
+function renderGeral(){
+  const el = document.getElementById('geralConteudo');
+  if(!geralDia) geralDia = hojeLocal();
+  if(!colunaFornecedoresOk){ el.innerHTML = avisoColunaFornecedores ? avisoColunaFornecedores() : ''; return; }
+  const dia = geralDia;
+  const calc = geralCalcId ? produtos.find(p => p.id === geralCalcId) : null;
+  const liga = calc ? fornDoCalcGeral(calc) : null;
+  const base = liga ? liga.fp : calc;
+  const lojas = vendas.lojas || [];
+  const busca = normTxtUp(geralBusca);
+  const lista = produtos.filter(p => !busca || normTxtUp(`${p.nome} ${p.sku || ''}`).includes(busca));
+  const total = totalQtdGeral();
+  // Resumo do dia
+  const rv = colunaVendasOk ? resumoDiaVendas(dia, 'todas') : null;
+  const forns = fornecedores.map(f => {
+    const ped = pedidoNaTela(f, dia);
+    return { f, rasc: !!rascunhoDoDia(f, dia), pares: pecasItens(ped), valor: totalItens(ped) };
+  }).filter(x => x.pares > 0 || x.rasc);
+  const histDia = geralHist.filter(h => h.dia === dia);
+  el.innerHTML = `
+    <div class="ger-dia">
+      <button type="button" class="btn btn-outline btn-sm" data-g="dia-ant">‹</button>
+      <input type="date" id="geralDiaInput" value="${dia}">
+      <button type="button" class="btn btn-outline btn-sm" data-g="dia-prox">›</button>
+      <span class="rot">${escapeHtml(rotuloDia(dia))}</span>
+      ${dia !== hojeLocal() ? `<button type="button" class="btn btn-outline btn-sm" data-g="hoje">Hoje</button>` : ''}
+    </div>
+    <div class="ger-acoes">
+      <button type="button" class="ger-acao" data-g="upseller"><span class="ic">📥</span><span><strong>Importar do UpSeller</strong><small>Solte o arquivo: separa por fornecedor e já lança em Vendas e lucro.</small></span></button>
+      <button type="button" class="ger-acao${geralModo === 'mao' ? ' ativo' : ''}" data-g="modo-mao"><span class="ic">✍️</span><span><strong>Lançar na mão</strong><small>Escolha o produto, a plataforma e os pares.</small></span></button>
+    </div>
+    ${geralModo === 'mao' ? `<div class="ger-bloco"><h3>✍️ Lançar na mão</h3>
+      ${!produtos.length ? `<p class="forn-hist-vazio">Cadastre os produtos em 📦 Produtos primeiro.</p>` : `
+      <input type="search" class="ger-busca" id="geralBusca" placeholder="🔎 Buscar produto por nome ou SKU..." value="${escapeHtml(geralBusca)}" autocomplete="off">
+      <div class="ger-prods">${lista.map(p => { const lg = fornDoCalcGeral(p); return `<button type="button" class="ger-prod${p.id === geralCalcId ? ' ativo' : ''}" data-g="prod" data-id="${p.id}">
+        ${p.foto ? `<img src="${p.foto}" alt="">` : `<span class="sem-foto">👟</span>`}<b>${escapeHtml(p.nome || 'Sem nome')}</b><small>${lg ? escapeHtml(lg.f.nome) : '⚠️ sem fornecedor'}${p.sku ? ` · ${escapeHtml(p.sku)}` : ''}</small></button>`; }).join('') || '<p class="forn-hist-vazio">Nenhum produto com esse nome.</p>'}</div>
+      ${calc ? `<div style="margin-top:14px;">
+        <h3 style="margin:0 0 4px;">${escapeHtml(calc.nome || '')}</h3>
+        ${colunaVendasOk ? `<div class="ger-cor-nome">Vendeu onde?</div><div class="ger-plats">${PLATAFORMAS_VENDA.map(pl => `<button type="button" class="ger-plat${geralPlat === pl.id ? ' ativo' : ''}" data-g="plat" data-plat="${pl.id}">${pl.label}</button>`).join('')}</div>` : ''}
+        ${colunaVendasOk && lojas.length > 1 ? `<div class="ger-cor-nome">Loja</div><select id="geralLoja" style="margin-bottom:12px;">${lojas.map(l => `<option value="${l.id}"${l.id === geralLoja ? ' selected' : ''}>${escapeHtml(l.nome)}</option>`).join('')}</select>` : ''}
+        ${htmlGradeGeral(base)}
+        <div class="ger-lancar">
+          <span class="ger-destino">${liga ? `📦 Vai para o pedido de <strong>${escapeHtml(liga.f.nome)}</strong> (rascunho)` : '⚠️ Sem fornecedor ligado: entra só em Vendas'}${colunaVendasOk ? ` · 💰 Vendas e lucro${geralPlat ? ` (${labelPlataforma(geralPlat)})` : ''}` : ''}</span>
+          <button type="button" class="btn btn-primary" data-g="lancar"${!total || (colunaVendasOk && !geralPlat) || (!liga && !colunaVendasOk) ? ' disabled' : ''}>${total ? `Lançar ${total} ${total === 1 ? 'par' : 'pares'}` : 'Escolha os pares'}${colunaVendasOk && !geralPlat && total ? ' (falta a plataforma)' : ''}</button>
+        </div></div>` : ''}`}
+    </div>` : ''}
+    <div class="ger-bloco"><h3>📋 Resumo de ${escapeHtml(rotuloDia(dia))}</h3>
+      ${rv ? `<div class="ger-resumo"><div><span>Peças vendidas</span><strong>${rv.pecas}</strong></div><div><span>Vendido</span><strong>${fmt(rv.vendido)}</strong></div><div><span>Lucro</span><strong class="${rv.lucro < 0 ? 'neg' : 'pos'}">${fmt(rv.lucro)}</strong></div></div>
+        <button type="button" class="link" data-g="ver-vendas">Ver em Vendas e lucro →</button>` : ''}
+      <h3 style="margin-top:14px;">🚚 Pedidos aos fornecedores</h3>
+      ${forns.length ? forns.map(x => `<div class="ger-forn"><span class="nome">${escapeHtml(x.f.nome)}</span>
+        <span>${x.pares} ${x.pares === 1 ? 'par' : 'pares'} · ${fmt(x.valor)}</span>
+        <span class="ger-tag ${x.rasc ? 'rasc' : 'ok'}">${x.rasc ? '📝 falta confirmar' : '✅ confirmado'}</span>
+        ${x.rasc ? `<button type="button" class="btn btn-primary btn-sm" data-g="confirmar" data-f="${x.f.id}">✅ Confirmar</button>` : ''}
+        ${x.pares ? `<button type="button" class="btn btn-outline btn-sm" data-g="print" data-f="${x.f.id}">📸 Print</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" data-g="abrir-forn" data-f="${x.f.id}">Abrir</button></div>`).join('') : '<p class="forn-hist-vazio">Nenhum pedido neste dia ainda.</p>'}
+      ${histDia.length ? `<h3 style="margin-top:14px;">↩️ Lançados agora na mão</h3>${histDia.map(h => `<div class="ger-hist"><span>${escapeHtml(h.nome)} · ${h.total} ${h.total === 1 ? 'par' : 'pares'}${h.plat ? ` · ${labelPlataforma(h.plat)}` : ''}${h.fId ? ` · ${escapeHtml((fornecedores.find(f => f.id === h.fId) || {}).nome || '')}` : ''}</span><button type="button" class="link" data-g="desfazer" data-id="${h.id}">desfazer</button></div>`).join('')}` : ''}
+    </div>`;
+}
+
+function lancarGeral(){
+  const calc = produtos.find(p => p.id === geralCalcId);
+  const total = totalQtdGeral();
+  if(!calc || !total) return;
+  if(colunaVendasOk && !geralPlat) return;
+  const dia = geralDia;
+  const liga = fornDoCalcGeral(calc);
+  const h = { id: uid(), dia, nome: calc.nome || 'Produto', total, plat: colunaVendasOk ? geralPlat : '', partes: [] };
+  if(liga){
+    const { f, fp } = liga;
+    garantirRascunho(f, dia);
+    Object.entries(geralQtd).forEach(([k, n]) => {
+      if(!n) return;
+      const item = (f.rascunhos[dia] || {})[fp.id];
+      const atual = k === '' ? ((item && item.qtd) || 0) : ((item && item.variacoes && item.variacoes[k]) || 0);
+      definirQtdForn(f, fp, dia, atual + n, k === '' ? null : k, 'rascunhos');
+      h.partes.push({ k, n });
+    });
+    limparRascunhoSeIgual(f, dia);
+    h.fId = f.id; h.fpId = fp.id;
+  }
+  if(colunaVendasOk){
+    const loja = (vendas.lojas || []).some(l => l.id === geralLoja) ? geralLoja : LOJA_PRINCIPAL;
+    let vp = vendProdDoCalcGeral(calc, loja);
+    if(!vp){
+      vp = { id: uid(), nome: calc.nome || 'Sem nome', foto: calc.foto || null, calcId: calc.id, plataformas: { [geralPlat]: {} }, ...campoLoja(loja) };
+      vendas.produtos.push(vp);
+    }
+    if(!(vp.plataformas || {})[geralPlat]) vp.plataformas = { ...(vp.plataformas || {}), [geralPlat]: {} };
+    const d = garantirDiaVendas(dia);
+    const chave = chaveItemVenda(vp.id, geralPlat, loja);
+    if(d.itens[chave]) d.itens[chave].qtd += total;
+    else d.itens[chave] = { qtd: total, ...valoresPlataforma(vp, geralPlat), nome: vp.nome, plat: geralPlat, prodId: vp.id, ...(loja !== LOJA_PRINCIPAL ? { loja } : {}) };
+    h.vendKey = chave;
+  }
+  geralHist.push(h);
+  geralQtd = {};
+  persist();
+  renderGeral();
+  mostrarToastForn(`✅ ${total} ${total === 1 ? 'par lançado' : 'pares lançados'}: ${h.fId ? `pedido de ${(fornecedores.find(f => f.id === h.fId) || {}).nome} (rascunho)` : 'sem fornecedor'}${h.vendKey ? ` + Vendas (${labelPlataforma(h.plat)})` : ''}.`);
+}
+function desfazerGeral(id){
+  const h = geralHist.find(x => x.id === id);
+  if(!h) return;
+  const f = h.fId && fornecedores.find(x => x.id === h.fId);
+  const fp = f && (f.produtos || []).find(x => x.id === h.fpId);
+  if(f && fp){
+    garantirRascunho(f, h.dia);
+    h.partes.forEach(({ k, n }) => {
+      const item = (f.rascunhos[h.dia] || {})[fp.id];
+      const atual = k === '' ? ((item && item.qtd) || 0) : ((item && item.variacoes && item.variacoes[k]) || 0);
+      definirQtdForn(f, fp, h.dia, Math.max(0, atual - n), k === '' ? null : k, 'rascunhos');
+    });
+    limparRascunhoSeIgual(f, h.dia);
+  }
+  if(h.vendKey){
+    const d = vendas.dias[h.dia];
+    const it = d && d.itens[h.vendKey];
+    if(it){ it.qtd -= h.total; if(it.qtd <= 0) delete d.itens[h.vendKey]; }
+    limparDiaVendasVazio(h.dia);
+  }
+  geralHist = geralHist.filter(x => x.id !== id);
+  persist();
+  renderGeral();
+  mostrarToastForn('↩️ Lançamento desfeito.');
+}
+
+document.getElementById('geralConteudo').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]');
+  if(!b) return;
+  const g = b.dataset.g;
+  const fDe = () => fornecedores.find(x => x.id === b.dataset.f);
+  if(g === 'dia-ant' || g === 'dia-prox'){ geralDia = somarDias(geralDia, g === 'dia-ant' ? -1 : 1); return renderGeral(); }
+  if(g === 'hoje'){ geralDia = hojeLocal(); return renderGeral(); }
+  if(g === 'upseller') return abrirFornUpseller('geral');
+  if(g === 'modo-mao'){ geralModo = geralModo === 'mao' ? null : 'mao'; return renderGeral(); }
+  if(g === 'prod'){ if(geralCalcId !== b.dataset.id){ geralCalcId = b.dataset.id; geralQtd = {}; } return renderGeral(); }
+  if(g === 'plat'){ geralPlat = b.dataset.plat; return renderGeral(); }
+  if(g === 'mais' || g === 'menos'){
+    const k = b.dataset.k;
+    geralQtd[k] = Math.max(0, (geralQtd[k] || 0) + (g === 'mais' ? 1 : -1));
+    if(!geralQtd[k]) delete geralQtd[k];
+    return renderGeral();
+  }
+  if(g === 'lancar') return lancarGeral();
+  if(g === 'desfazer') return desfazerGeral(b.dataset.id);
+  if(g === 'confirmar'){ const f = fDe(); if(f && confirmarRascunhoForn(f, geralDia)) renderGeral(); return; }
+  if(g === 'print'){ const f = fDe(); if(f){ fornDia = geralDia; abrirPrintDia(f); } return; }
+  if(g === 'abrir-forn'){ const f = fDe(); if(f){ fornAtivoId = f.id; fornDia = geralDia; abrirAbaForn('pedidos'); } return; }
+  if(g === 'ver-vendas'){ vendDia = geralDia; vendAba = 'dia'; return showPage('vendas'); }
+});
+document.getElementById('geralConteudo').addEventListener('input', e => {
+  if(e.target.id !== 'geralBusca') return;
+  geralBusca = e.target.value;
+  const pos = e.target.selectionStart;
+  renderGeral();
+  const i = document.getElementById('geralBusca');
+  if(i){ i.focus(); i.setSelectionRange(pos, pos); }
+});
+document.getElementById('geralConteudo').addEventListener('change', e => {
+  if(e.target.id === 'geralDiaInput' && e.target.value){ geralDia = e.target.value; renderGeral(); }
+  else if(e.target.id === 'geralLoja'){ geralLoja = e.target.value; }
+});
 
 // ---------- Eventos da página ----------
 document.getElementById('vendAbas').addEventListener('click', e => {
@@ -9635,7 +9909,7 @@ async function afterLogin(user){
   // Primeira tela do login substitui a entrada atual (não empilha).
   aplicandoHistorico = true;
   const pedida = new URLSearchParams(location.search).get('pagina');
-  showPage(pageTitles[pedida] ? pedida : 'relatorio');
+  showPage(pageTitles[pedida] ? pedida : 'geral');
   aplicandoHistorico = false;
   history.replaceState(estadoNavegacao(), '', urlSemHash());
 }
