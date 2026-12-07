@@ -8406,14 +8406,26 @@ function textosVendProdutoUp(p){
   return [p.nome, p.sku, c && c.sku, c && c.nome];
 }
 // Escolhe pelo SKU parecido só quando um produto ganha com folga.
-function melhorPorSkuUp(base, lista, textosDe){
-  const notas = lista.map(p => ({ id: p.id, n: notaSkuProdutoUp(base, textosDe(p)) })).sort((a, b) => b.n - a.n);
+// Desempate pelo nome do anúncio: palavra do produto (4+ letras) que é o
+// começo de uma palavra do anúncio vale +0,1 ("STIT 230" × "...Menina Stitch...").
+function bonusAnuncioUp(anuncio, textos){
+  const pa = normTxtUp(anuncio).split(' ').filter(x => x.length >= 4);
+  if(!pa.length) return 0;
+  const pp = new Set(textos.filter(Boolean).flatMap(t => normTxtUp(t).split(' ')).filter(x => x.length >= 4 && !/^\d+$/.test(x) && !PALAVRAS_COMUNS_UP.has(x)));
+  const n = [...pp].filter(x => pa.some(a => a.startsWith(x) || x.startsWith(a))).length;
+  return Math.min(0.2, n * 0.1);
+}
+function melhorPorSkuUp(base, lista, textosDe, anuncio = ''){
+  const notas = lista.map(p => {
+    const t = textosDe(p), n = notaSkuProdutoUp(base, t);
+    return { id: p.id, n: n > 0 ? n + bonusAnuncioUp(anuncio, t) : 0 };
+  }).sort((a, b) => b.n - a.n);
   if(!notas.length || notas[0].n < 0.6) return '';
-  if(notas[1] && notas[0].n - notas[1].n < 0.1) return '';
+  if(notas[1] && notas[0].n - notas[1].n < 0.099) return '';
   return notas[0].id;
 }
 function sugerirProdutoUp(loja, l){
-  const porSku = melhorPorSkuUp(l.base, produtosDaLoja(loja), textosVendProdutoUp);
+  const porSku = melhorPorSkuUp(l.base, produtosDaLoja(loja), textosVendProdutoUp, l.anuncio);
   if(porSku) return porSku;
   const palavras = new Set(normTxtUp(`${l.base} ${l.anuncio}`).split(' ').filter(p => p.length >= 3 && !/^\d+$/.test(p) && !PALAVRAS_COMUNS_UP.has(p)));
   const notas = produtosDaLoja(loja).map(p => ({ id: p.id, n: new Set(normTxtUp(p.nome).split(' ').filter(x => palavras.has(x))).size })).sort((a, b) => b.n - a.n);
@@ -8968,7 +8980,7 @@ function sugerirProdFornUp(f, l){
   const b = normTxtUp(l.base);
   const porSku = lista.find(p => p.sku && normTxtUp(p.sku) === b);
   if(porSku) return porSku.id;
-  const parecido = melhorPorSkuUp(l.base, lista, p => [p.nome, p.sku]);
+  const parecido = melhorPorSkuUp(l.base, lista, p => [p.nome, p.sku], l.anuncio);
   if(parecido) return parecido;
   // O mesmo SKU já ligado em Vendas a um produto da calculadora.
   const vm = vendas && vendas.upseller ? vendas.upseller.mapa : {};
