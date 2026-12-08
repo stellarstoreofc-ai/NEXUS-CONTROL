@@ -562,12 +562,29 @@
   .vend-totais strong.neg,.vend-un b.neg,.neg{color:var(--red) !important;}
   .pos{color:var(--green);}
   .vend-acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
-  .vend-tutorial{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14px;line-height:1.5;}
-  .vend-tutorial summary{cursor:pointer;font-weight:600;}
-  .vend-tutorial ol{margin:10px 0 6px;padding-left:20px;}
-  .vend-tutorial li{margin-bottom:6px;}
-  .vend-tutorial ul{margin:4px 0 0;padding-left:18px;}
-  .vend-tutorial-dica{margin:6px 0 2px;opacity:.85;}
+  .vend-tutorial{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin:0 0 14px;font-size:14px;line-height:1.45;overflow:hidden;}
+  .vend-tutorial summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:12px 16px;}
+  .vend-tutorial summary::-webkit-details-marker{display:none;}
+  .vend-tutorial .vt-tit{font-weight:800;font-size:15px;color:var(--navy);}
+  .vend-tutorial .vt-tempo{font-size:12px;font-weight:700;color:var(--muted);background:var(--bg);border-radius:999px;padding:2px 10px;}
+  .vend-tutorial .vt-seta{margin-left:auto;color:var(--muted);transition:transform .2s;}
+  .vend-tutorial[open] .vt-seta{transform:rotate(180deg);}
+  .vend-tutorial[open] summary{border-bottom:1px solid var(--border);}
+  .vt-passos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px 16px 4px;}
+  @media (max-width:1100px){.vt-passos{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media (max-width:640px){.vt-passos{grid-template-columns:1fr;}}
+  .vt-passo{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:12px;}
+  .vt-num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;}
+  .vt-passo h4{margin:3px 0 6px;font-size:14px;color:var(--navy);}
+  .vt-passo p{margin:0 0 4px;font-size:13px;}
+  .vt-passo .vt-sub{color:var(--muted);font-size:12.5px;}
+  .vt-opcao{margin-bottom:7px;}
+  .vt-opcao p{margin:2px 0 0;}
+  .vt-tag{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;border-radius:999px;padding:1px 8px;}
+  .vt-tag.auto{background:#dbeafe;color:#1e40af;}
+  .vt-tag.mao{background:#dcfce7;color:#166534;}
+  .vt-tag.avulsa{background:#fef3c7;color:#92400e;}
+  .vend-tutorial-dica{display:flex;gap:8px;align-items:flex-start;margin:10px 16px 14px;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fde68a;font-size:13px;color:#78350f;}
   .vup-arquivo{display:block;position:relative;border:2px dashed var(--border);border-radius:12px;padding:18px;text-align:center;cursor:pointer;margin-bottom:14px;background:var(--surface);}
   .vup-arquivo.arrastando,.vup-arquivo:hover{border-color:var(--accent, #2563eb);}
   .vup-arquivo input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;}
@@ -1518,20 +1535,43 @@
           <button type="button" class="tab" data-aba="mes">📅 Fechamento do mês</button>
         </div>
         <details class="vend-tutorial" id="vendTutorial">
-          <summary>❓ Como controlar o lucro aqui (leva 1 minuto)</summary>
-          <ol>
-            <li><strong>Cadastre os produtos uma vez.</strong> Use <strong>⬇️ Puxar da calculadora</strong> (o lucro já sai com as taxas de cada marketplace) ou <strong>＋ Produto</strong> para digitar preço e lucro à mão.</li>
-            <li><strong>Todo dia, lance as vendas.</strong>
-              <ul>
-                <li><strong>Automático:</strong> no UpSeller, vá em <em>Pedidos → Exportar</em>. Aqui, toque em <strong>📥 Importar pedidos do UpSeller</strong>, solte o arquivo, escolha o dia e confirme. Na primeira vez você diz qual produto é cada SKU; depois ele lembra sozinho.</li>
-                <li><strong>À mão:</strong> use o <strong>+</strong> e o <strong>−</strong> de cada produto, na plataforma em que vendeu.</li>
-                <li>Vendeu algo sem cadastro? <strong>⚡ Venda avulsa</strong>.</li>
-              </ul>
-            </li>
-            <li><strong>Acompanhe o lucro bruto.</strong> O lucro que aparece no dia e no mês é o <strong>bruto</strong>: já tira custo do produto, taxas, imposto e embalagem, mas <strong>ainda não tira o que você gastou em anúncios</strong>.</li>
-            <li><strong>No fim do mês, desconte os anúncios.</strong> Abra <strong>📅 Fechamento do mês</strong> e digite quanto gastou em Ads em cada plataforma: <strong>Shopee, TikTok, Mercado Livre e Shein</strong> (e as devoluções, se houver). O que sobra é o <strong>lucro real</strong> do mês.</li>
-          </ol>
-          <p class="vend-tutorial-dica">💡 Importou errado? Em <strong>📥 Importar pedidos do UpSeller</strong> tem <strong>↩️ Desfazer</strong> em cada importação. Pedido já importado nunca conta duas vezes.</p>
+          <summary><span class="vt-tit">❓ Como controlar o lucro aqui</span><span class="vt-tempo">leva 1 minuto</span><span class="vt-seta">▾</span></summary>
+          <div class="vt-passos">
+            <div class="vt-passo">
+              <span class="vt-num">1</span>
+              <div>
+                <h4>Cadastre os produtos uma vez</h4>
+                <p>Toque em <b>⬇️ Puxar da calculadora</b>: o lucro já vem com as taxas de cada marketplace.</p>
+                <p class="vt-sub">Ou use <b>＋ Produto</b> para digitar preço e lucro à mão.</p>
+              </div>
+            </div>
+            <div class="vt-passo">
+              <span class="vt-num">2</span>
+              <div>
+                <h4>Todo dia, lance as vendas</h4>
+                <div class="vt-opcao"><span class="vt-tag auto">Automático</span><p>No UpSeller: <i>Pedidos → Exportar</i>. Aqui: <b>📥 Importar pedidos do UpSeller</b>, solte o arquivo e confirme.</p></div>
+                <div class="vt-opcao"><span class="vt-tag mao">À mão</span><p>Use o <b>+</b> e o <b>−</b> do produto, na plataforma em que vendeu.</p></div>
+                <div class="vt-opcao"><span class="vt-tag avulsa">Sem cadastro</span><p>Use <b>⚡ Venda avulsa</b>.</p></div>
+              </div>
+            </div>
+            <div class="vt-passo">
+              <span class="vt-num">3</span>
+              <div>
+                <h4>Acompanhe o lucro bruto</h4>
+                <p>O lucro do dia e do mês já tira <b>custo, taxas, imposto e embalagem</b>.</p>
+                <p class="vt-sub">Ainda <b>não</b> tira o que você gastou em anúncios.</p>
+              </div>
+            </div>
+            <div class="vt-passo">
+              <span class="vt-num">4</span>
+              <div>
+                <h4>No fim do mês, desconte os anúncios</h4>
+                <p>Em <b>📅 Fechamento do mês</b>, digite o gasto com Ads de cada plataforma (e as devoluções).</p>
+                <p class="vt-sub">O que sobra é o <b>lucro real</b> do mês.</p>
+              </div>
+            </div>
+          </div>
+          <p class="vend-tutorial-dica">💡 <span><b>Importou errado?</b> Cada importação do UpSeller tem <b>↩️ Desfazer</b>. E pedido já importado nunca conta duas vezes.</span></p>
         </details>
         <div id="vendConteudo"></div>
       </section>
