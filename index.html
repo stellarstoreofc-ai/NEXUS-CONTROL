@@ -780,6 +780,19 @@
   .nota-total b{font-weight:800;}
   .nota-alvo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:10px;}
   .nota-alvo-res{margin-top:10px;font-size:14px;padding:10px 12px;border-radius:12px;background:var(--green-bg);color:#065f46;font-weight:600;}
+  .nota-hist{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .nota-hist-item{border:1px solid var(--border);border-radius:12px;background:var(--bg);}
+  .nota-hist-item summary{list-style:none;cursor:pointer;display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 14px;font-size:14px;}
+  .nota-hist-item summary::-webkit-details-marker{display:none;}
+  .nota-hist-item summary .d{font-weight:800;color:var(--navy);}
+  .nota-hist-item summary strong{margin-left:auto;}
+  .nota-hist-item summary .seta{color:var(--muted);transition:transform .2s;}
+  .nota-hist-item[open] summary .seta{transform:rotate(180deg);}
+  .nota-hist-corpo{padding:0 14px 12px;}
+  .nota-hist-corpo .sub{font-size:13px;color:var(--muted);margin:4px 0;}
+  .nota-hist-tab{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0;}
+  .nota-hist-tab th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;padding:4px 6px;}
+  .nota-hist-tab td{padding:5px 6px;border-top:1px solid var(--border);}
   .nota-texto{width:100%;min-height:170px;font-family:ui-monospace,Consolas,monospace;font-size:13px;padding:10px;border:1px solid var(--border);border-radius:10px;box-sizing:border-box;background:var(--bg);color:var(--text);resize:vertical;}
   @media (max-width:720px){ .nota-linha{grid-template-columns:1fr 1fr 34px;} .nota-linha > div:first-child{grid-column:1 / 3;} .nota-empresa{grid-template-columns:1fr;} }
   .forn-abas{margin-bottom:14px;display:inline-flex;flex-wrap:nowrap;}
@@ -8773,6 +8786,30 @@ function textoNota(f, n){
   ].filter(x => x !== null).join('\n').replace(/^\n+/, '');
 }
 let notaResultado = null;   // mensagem do último "Dividir", só na sessão
+// Histórico: f.notasSalvas = [{ id, dia, em, empresa, cnpj, taxa, itens
+// (só as linhas com pares), pares, valor, taxaValor, aPagar }], mais nova
+// primeiro. Salvar tira uma "foto" da nota; editar a nota depois não muda a salva.
+function notasSalvasForn(f){ return Array.isArray(f.notasSalvas) ? f.notasSalvas : []; }
+function htmlNotasSalvas(f){
+  const lista = notasSalvasForn(f);
+  if(!lista.length) return `<div class="nota-card"><h3>🗂️ Notas salvas</h3><p class="field-hint" style="margin:0;">Nenhuma nota salva ainda. Quando terminar uma nota, toque em <b>💾 Salvar esta nota</b> e ela fica guardada aqui.</p></div>`;
+  return `<div class="nota-card"><h3>🗂️ Notas salvas <small style="font-weight:600;color:var(--muted);">${lista.length}</small></h3>
+    <div class="nota-hist">${lista.map(ns => `<details class="nota-hist-item">
+      <summary><span class="d">${formatDate(ns.dia)}</span><span>${ns.pares} ${ns.pares === 1 ? 'par' : 'pares'}</span><span>Nota ${fmt(ns.valor)}</span><strong>A pagar ${fmt(ns.aPagar)}</strong><span class="seta">▾</span></summary>
+      <div class="nota-hist-corpo">
+        ${ns.empresa || ns.cnpj ? `<div class="sub">${escapeHtml(ns.empresa || '')}${ns.cnpj ? ` · CNPJ ${escapeHtml(ns.cnpj)}` : ''}</div>` : ''}
+        <table class="nota-hist-tab"><thead><tr><th>Produto</th><th>NCM</th><th>R$ par</th><th>Pares</th><th>Total</th></tr></thead><tbody>
+        ${ns.itens.map(i => `<tr><td>${escapeHtml(i.nome || 'Produto')}</td><td>${escapeHtml(i.ncm || '—')}</td><td>${fmt(+i.preco || 0)}</td><td>${i.pares}</td><td>${fmt(r2f((+i.preco || 0) * (+i.pares || 0)))}</td></tr>`).join('')}
+        </tbody></table>
+        ${(+ns.taxa || 0) > 0 ? `<div class="sub">Taxa ${String(ns.taxa).replace('.', ',')}%: ${fmt(ns.taxaValor)}</div>` : ''}
+        <div class="nota-add">
+          <button type="button" class="btn btn-outline btn-sm" data-nota-acao="hist-copiar" data-nid="${ns.id}">📋 Copiar texto</button>
+          <button type="button" class="btn btn-outline btn-sm" data-nota-acao="hist-abrir" data-nid="${ns.id}">↩️ Abrir para editar</button>
+          <button type="button" class="btn btn-danger-text btn-sm" data-nota-acao="hist-apagar" data-nid="${ns.id}">Apagar</button>
+        </div>
+      </div>
+    </details>`).join('')}</div></div>`;
+}
 function renderNota(){
   const el = document.getElementById('notaConteudo');
   const f = prepararTelaForn(el);
@@ -8824,10 +8861,12 @@ function renderNota(){
       <h3>📋 Texto para o fornecedor</h3>
       <textarea class="nota-texto" id="notaTexto" readonly>${escapeHtml(textoNota(f, n))}</textarea>
       <div class="nota-add">
-        <button type="button" class="btn btn-primary btn-sm" data-nota-acao="copiar">📋 Copiar texto</button>
+        <button type="button" class="btn btn-primary btn-sm" data-nota-acao="salvar"${t.pares ? '' : ' disabled'}>💾 Salvar esta nota</button>
+        <button type="button" class="btn btn-outline btn-sm" data-nota-acao="copiar">📋 Copiar texto</button>
         ${f.whatsapp ? `<button type="button" class="btn btn-outline btn-sm" data-nota-acao="whats">💬 Mandar no WhatsApp</button>` : ''}
       </div>
-    </div>`;
+    </div>
+    ${htmlNotasSalvas(f)}`;
 }
 function atualizarTotaisNota(f){
   const n = notaDoForn(f);
@@ -8889,6 +8928,32 @@ document.getElementById('notaConteudo').addEventListener('click', async e => {
     try{ await navigator.clipboard.writeText(txt); mostrarToastForn('📋 Texto da nota copiado.'); }
     catch(err){ const ta = document.getElementById('notaTexto'); ta.removeAttribute('readonly'); ta.select(); document.execCommand('copy'); ta.setAttribute('readonly', ''); mostrarToastForn('📋 Texto da nota copiado.'); }
     return;
+  } else if(acao === 'salvar'){
+    const t = totaisNota(n);
+    if(!t.pares) return;
+    const itens = t.linhas.filter(l => (+l.pares || 0) > 0).map(({ total, ...l }) => ({ ...l }));
+    f.notasSalvas = [{ id: uid(), dia: hojeLocal(), em: new Date().toISOString(), empresa: n.empresa || '', cnpj: n.cnpj || '', taxa: +n.taxa || 0, itens, pares: t.pares, valor: t.valor, taxaValor: t.taxaValor, aPagar: t.aPagar }, ...notasSalvasForn(f)];
+    saveFornecedores(true);
+    renderNota();
+    return mostrarToastForn(`💾 Nota salva: ${t.pares} pares · ${fmt(t.valor)}. Para fazer outra, toque em "Zerar os pares".`, true);
+  } else if(acao.startsWith('hist-')){
+    const ns = notasSalvasForn(f).find(x => x.id === b.dataset.nid);
+    if(!ns) return;
+    if(acao === 'hist-copiar'){
+      const txt = textoNota(f, ns);
+      try{ await navigator.clipboard.writeText(txt); } catch(err){}
+      return mostrarToastForn('📋 Texto da nota salva copiado.');
+    }
+    if(acao === 'hist-abrir'){
+      if(totaisNota(n).pares && !confirm('Trocar a nota que está na tela por esta nota salva? (A da tela, se não foi salva, se perde.)')) return;
+      n.empresa = ns.empresa; n.cnpj = ns.cnpj; n.taxa = ns.taxa;
+      n.itens = ns.itens.map(i => ({ ...i, id: uid() }));
+      notaResultado = null;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if(acao === 'hist-apagar'){
+      if(!confirm(`Apagar a nota salva de ${formatDate(ns.dia)} (${fmt(ns.valor)})?`)) return;
+      f.notasSalvas = notasSalvasForn(f).filter(x => x.id !== ns.id);
+    }
   } else if(acao === 'whats'){
     const link = linkWhatsForn(f, textoNota(f, n));
     if(link) window.open(link, '_blank', 'noopener');
