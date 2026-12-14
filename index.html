@@ -490,6 +490,20 @@
   .preco-breakdown-label{color:var(--text);}
   .preco-breakdown-valor{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;text-align:right;}
   .preco-breakdown-valor.valor-negativo{color:var(--red);}
+  .mkt-ver-taxas{margin-top:10px;width:100%;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;border:1px dashed var(--accent);color:var(--accent);background:transparent;border-radius:8px;padding:6px 8px;}
+  .mkt-ver-taxas:hover{background:rgba(37,99,235,.06);}
+  .mkt-taxas{margin-top:10px;padding:10px;border-radius:10px;background:var(--bg);}
+  .mkt-taxas .preco-breakdown-titulo{margin-bottom:6px;}
+  .mkt-taxas .preco-breakdown-bar{height:12px;}
+  .mkt-taxas .preco-breakdown-lista{gap:4px;margin-top:8px;}
+  .mkt-taxas .preco-breakdown-item{display:flex;flex-wrap:wrap;align-items:center;column-gap:6px;row-gap:1px;font-size:12px;line-height:1.25;padding-bottom:4px;border-bottom:1px dashed var(--border);}
+  .mkt-taxas .preco-breakdown-item:last-child{border-bottom:none;}
+  .mkt-taxas .preco-breakdown-label{flex:1 1 calc(100% - 20px);min-width:0;}
+  .mkt-taxas .preco-breakdown-valor{margin-left:15px;}
+  .mkt-taxas .preco-breakdown-pct{margin-left:auto;}
+  .mkt-taxas .preco-breakdown-swatch{width:9px;height:9px;}
+  .mkt-taxas .preco-breakdown-valor{font-size:12px;white-space:nowrap;}
+  .mkt-taxas .preco-breakdown-pct{font-size:11px;text-align:right;white-space:nowrap;}
   .preco-breakdown-pct{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;min-width:44px;}
 
   .foto-upload-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
@@ -3322,9 +3336,14 @@ function renderBreakdownPreco(campos, prefixoSaida, rec){
     return;
   }
   el.style.display = '';
+  el.innerHTML = htmlBreakdownPreco(campos, preco);
+}
+// Mesmo detalhamento do passo ⑦, em HTML (também usado no "🔍" de cada
+// marketplace dos produtos salvos).
+function htmlBreakdownPreco(campos, preco){
   const itens = breakdownPrecoProduto(campos, preco);
   const base = Math.max(preco, itens.reduce((s,i) => s + Math.max(i.valor,0), 0));
-  el.innerHTML = `
+  return `
     <div class="preco-breakdown-titulo">Para onde vai o preço</div>
     <div class="preco-breakdown-bar">
       ${itens.map(i => `<div class="preco-breakdown-seg" style="width:${(Math.max(i.valor,0)/base*100).toFixed(2)}%;background:${i.cor}" title="${i.label}: ${fmt(i.valor)}"></div>`).join('')}
@@ -3520,6 +3539,8 @@ function htmlComparativoMarketplaces(p){
               <button type="button" class="mkt-usar-rec" data-mkt="${r.chave}">usar</button>
             </div>
             ${chaveEhPrecoPrincipal(p, r.chave) && r.chave !== 'custom' ? `<div class="mkt-cell-sub">taxas deste produto</div>` : ''}
+            <button type="button" class="mkt-ver-taxas" data-mkt="${r.chave}">🔍 Ver para onde vai o preço</button>
+            <div class="mkt-taxas" hidden></div>
           </div>`;
       }).join('')}
     </div>`;
@@ -3544,6 +3565,16 @@ function atualizarComparativoNoDom(grade, p){
     elMargem.classList.toggle('valor-negativo', neg);
     cell.querySelector('.mkt-rec').textContent = r.rec ? fmt(r.rec.preco) : '—';
     cell.querySelector('.mkt-usar-rec').hidden = !r.rec;
+    // "🔍 Ver para onde vai o preço" (aberto por produto+plataforma, só na sessão)
+    const aberto = taxasMktAbertas.has(`${p.id}|${r.chave}`);
+    const btnT = cell.querySelector('.mkt-ver-taxas'), boxT = cell.querySelector('.mkt-taxas');
+    if(btnT && boxT){
+      const temPreco = r.preco > 0 && r.valido;
+      btnT.hidden = !temPreco;
+      btnT.textContent = aberto ? '▴ Fechar resumo' : '🔍 Ver para onde vai o preço';
+      boxT.hidden = !(aberto && temPreco);
+      boxT.innerHTML = aberto && temPreco ? htmlBreakdownPreco(r.campos, r.preco) : '';
+    }
     if(r.chave === 'ml'){
       const sel = selecaoMl(p);
       cell.querySelectorAll('.mkt-ml-op').forEach(b => b.classList.toggle('active', sel[b.dataset.grupo] === b.dataset.op));
@@ -3775,6 +3806,16 @@ document.getElementById('produtosList').addEventListener('click', e => {
   definirOpcaoMl(alvo.produto, op.dataset.grupo, op.dataset.op);
   atualizarComparativoNoDom(alvo.grade, alvo.produto);
   saveProdutos();
+});
+const taxasMktAbertas = new Set();
+document.getElementById('produtosList').addEventListener('click', e => {
+  const b = e.target.closest('.mkt-ver-taxas');
+  if(!b) return;
+  const alvo = produtoDaGrade(b);
+  if(!alvo) return;
+  const k = `${alvo.produto.id}|${b.dataset.mkt}`;
+  if(taxasMktAbertas.has(k)) taxasMktAbertas.delete(k); else taxasMktAbertas.add(k);
+  atualizarComparativoNoDom(alvo.grade, alvo.produto);
 });
 document.getElementById('produtosList').addEventListener('click', e => {
   const btn = e.target.closest('.mkt-usar-rec');
