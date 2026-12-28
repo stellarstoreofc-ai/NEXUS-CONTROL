@@ -6712,7 +6712,11 @@ document.getElementById('btnPrintPdf').addEventListener('click', async () => {
     if(!pdf){ alert('Não foi possível gerar o PDF neste navegador.'); return; }
     const nome = printAtual.nomeArquivo.replace(/\.png$/i, '') + '.pdf';
     const arq = new File([pdf], nome, { type: 'application/pdf' });
-    if(navigator.canShare && navigator.canShare({ files: [arq] })){
+    // No computador baixa direto (o Chrome do Windows também tem "compartilhar",
+    // mas no PC a ideia é ter o arquivo); só no celular abre o compartilhar.
+    const celular = navigator.userAgentData ? navigator.userAgentData.mobile
+      : /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if(celular && navigator.canShare && navigator.canShare({ files: [arq] })){
       try{ await navigator.share({ files: [arq] }); return; }
       catch(err){ if(err && err.name === 'AbortError') return; }
     }
