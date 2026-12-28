@@ -2276,12 +2276,13 @@
     </div>
     <div class="print-preview" id="printPreview">Gerando imagem...</div>
     <div class="print-acoes">
-      <button type="button" class="btn btn-primary" id="btnPrintCompartilhar">📤 Compartilhar</button>
+      <button type="button" class="btn btn-primary" id="btnPrintPdf">📄 PDF nítido (pra dar zoom)</button>
+      <button type="button" class="btn btn-outline" id="btnPrintCompartilhar">📤 Compartilhar imagem</button>
       <button type="button" class="btn btn-outline" id="btnPrintBaixar">⬇ Baixar imagem</button>
       <button type="button" class="btn btn-outline" id="btnPrintCopiar">📋 Copiar imagem</button>
       <a class="btn btn-outline" id="btnPrintWhats" target="_blank" rel="noopener" style="display:none;text-decoration:none;">💬 Mandar texto no WhatsApp</a>
     </div>
-    <p class="field-hint" id="printDica">No celular, "Compartilhar" abre o WhatsApp direto com a imagem. No computador, baixe ou copie a imagem e cole na conversa.</p>
+    <p class="field-hint" id="printDica"><b>Pra ler com zoom, mande o PDF</b>: o WhatsApp diminui as fotos (o print fica borrado), mas não mexe em documento. No celular o botão já abre o compartilhar; no computador ele baixa o arquivo — no WhatsApp, 📎 → Documento.</p>
   </div>
 </div>
 
@@ -6133,7 +6134,8 @@ function quebrarTexto(ctx, texto, larguraMax){
   if(atual) linhas.push(atual);
   return linhas;
 }
-async function gerarImagemPedido({ titulo, subtitulo, linhas, totalPecas, totalValor, rodape, calendario, rotulos = {}, acerto = null, colunas = 1 }){
+async function gerarImagemPedido({ titulo, subtitulo, linhas, totalPecas, totalValor, rodape, calendario, rotulos = {}, acerto = null, colunas = 1, escala = 1, comoCanvas = false }){
+  // escala/comoCanvas: o PDF desenha a mesma imagem em resolução maior.
   // rotulos: textos do print de Vendas e lucro (o padrão é o do pedido).
   const rot = { total: 'TOTAL DO PEDIDO', calendario: 'Pedidos por dia', prefixoCor: 'COR: ', preco: null, ...rotulos };
   // Layout pensado pra quem recebe: um bloco por modelo/cor, com a cor numa
@@ -6218,9 +6220,10 @@ async function gerarImagemPedido({ titulo, subtitulo, linhas, totalPecas, totalV
   const DIREITA = CALENDARIO + FOOTER + ACERTO;
   const H = LISTA ? HEADER + Math.max(CORPO + 30, DIREITA) : HEADER + CORPO + FINAL;
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = Math.round(W * escala);
+  canvas.height = Math.round(H * escala);
   const ctx = canvas.getContext('2d');
+  if(escala !== 1) ctx.scale(escala, escala);
   const retArred = (x, y, w, h, raio) => { ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x, y, w, h, raio); else ctx.rect(x, y, w, h); };
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
@@ -6585,7 +6588,49 @@ async function gerarImagemPedido({ titulo, subtitulo, linhas, totalPecas, totalV
     desenharTotal(PAD, y, W - PAD * 2, 'faixa');
     if(acerto) desenharAcerto(PAD, y + FOOTER, W - PAD * 2);
   }
+  if(comoCanvas) return canvas;
   return new Promise(resolve => canvas.toBlob(b => resolve(b), 'image/png'));
+}
+
+// PDF de uma página com a imagem em JPEG (sem biblioteca). O WhatsApp manda
+// PDF como documento, sem comprimir — a foto comum ele reduz pra ~1600px e o
+// print alto do mês fica borrado no zoom.
+function pdfDeJpeg(jpeg, pxW, pxH){
+  let w = pxW / 2, h = pxH / 2;                    // tamanho da página em pontos
+  const red = Math.min(1, 14000 / Math.max(w, h));  // limite de página do PDF
+  w = +(w * red).toFixed(2); h = +(h * red).toFixed(2);
+  const enc = new TextEncoder();
+  const partes = [], offsets = [];
+  let tam = 0;
+  const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; partes.push(b); tam += b.length; };
+  const obj = (n, corpo) => { offsets[n] = tam; add(`${n} 0 obj\n${corpo}\nendobj\n`); };
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  offsets[4] = tam;
+  add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+  add(jpeg);
+  add('\nendstream\nendobj\n');
+  const cont = `q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`;
+  obj(5, `<< /Length ${cont.length} >>\nstream\n${cont}\nendstream`);
+  const xref = tam;
+  add(`xref\n0 6\n0000000000 65535 f \n${[1,2,3,4,5].map(n => String(offsets[n]).padStart(10, '0') + ' 00000 n \n').join('')}`);
+  add(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(partes, { type: 'application/pdf' });
+}
+async function gerarPdfPrint(args){
+  // Mesmo desenho do print, com 2× a resolução (menos se o celular não
+  // aguentar um canvas tão grande — o iPhone para em ~16 milhões de pixels).
+  const base = await gerarImagemPedido({ ...args, comoCanvas: true });
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const limitePx = ios ? 16e6 : 40e6;
+  const escala = Math.max(1, Math.min(2.5, Math.sqrt(limitePx / (base.width * base.height))));
+  const canvas = escala > 1.05 ? await gerarImagemPedido({ ...args, escala, comoCanvas: true }) : base;
+  const jpgBlob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+  if(!jpgBlob) return null;
+  const jpeg = new Uint8Array(await jpgBlob.arrayBuffer());
+  return pdfDeJpeg(jpeg, canvas.width, canvas.height);
 }
 
 function linhasPedidoDia(f, dia){
@@ -6642,9 +6687,10 @@ async function abrirPrint({ tituloModal, titulo, subtitulo, linhas, rodape, nome
   btnW.style.display = whats ? '' : 'none';
   if(whats) btnW.href = whats;
   if(printAtual) URL.revokeObjectURL(printAtual.url);
-  const blob = await gerarImagemPedido({ titulo, subtitulo, linhas, totalPecas, totalValor, rodape, calendario, rotulos, acerto, colunas });
+  const argsImg = { titulo, subtitulo, linhas, totalPecas, totalValor, rodape, calendario, rotulos, acerto, colunas };
+  const blob = await gerarImagemPedido(argsImg);
   if(!blob){ prev.textContent = 'Não foi possível gerar a imagem neste navegador.'; return; }
-  printAtual = { blob, url: URL.createObjectURL(blob), nomeArquivo };
+  printAtual = { blob, url: URL.createObjectURL(blob), nomeArquivo, argsImg };
   prev.innerHTML = `<img src="${printAtual.url}" alt="${escapeHtml(titulo)}">`;
   const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [new File([blob], nomeArquivo, { type: 'image/png' })] }));
   document.getElementById('btnPrintCompartilhar').style.display = podeCompartilhar ? '' : 'none';
@@ -6655,6 +6701,27 @@ document.getElementById('btnPrintCompartilhar').addEventListener('click', async 
   try{
     await navigator.share({ files: [new File([printAtual.blob], printAtual.nomeArquivo, { type: 'image/png' })] });
   } catch(err){ if(err && err.name !== 'AbortError') alert('Não foi possível compartilhar. Use "Baixar imagem".'); }
+});
+document.getElementById('btnPrintPdf').addEventListener('click', async () => {
+  if(!printAtual) return;
+  const btn = document.getElementById('btnPrintPdf');
+  const txt = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Gerando PDF...';
+  try{
+    const pdf = await gerarPdfPrint(printAtual.argsImg);
+    if(!pdf){ alert('Não foi possível gerar o PDF neste navegador.'); return; }
+    const nome = printAtual.nomeArquivo.replace(/\.png$/i, '') + '.pdf';
+    const arq = new File([pdf], nome, { type: 'application/pdf' });
+    if(navigator.canShare && navigator.canShare({ files: [arq] })){
+      try{ await navigator.share({ files: [arq] }); return; }
+      catch(err){ if(err && err.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(pdf);
+    const a = document.createElement('a');
+    a.href = url; a.download = nome; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    mostrarToastForn('📄 PDF baixado — mande no WhatsApp como documento (📎 → Documento).');
+  } finally { btn.disabled = false; btn.textContent = txt; }
 });
 document.getElementById('btnPrintBaixar').addEventListener('click', () => {
   if(!printAtual) return;
